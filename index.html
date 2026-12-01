@@ -135,7 +135,7 @@
     .stype-btn.sel-taiki { border-color: var(--taiki); background: var(--taiki-bg); color: var(--taiki); }
 
     /* ── Vehicle type pills ── */
-    .vtype-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .vtype-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
     .vtype-btn {
       padding: 10px 8px; border: 2px solid var(--border);
       border-radius: 8px; background: white;
@@ -266,7 +266,7 @@
     /* vehicle select inside sheet */
     .cs-vtype { margin-bottom: 14px; }
     .cs-vtype label { font-size: 12px; font-weight: 700; color: var(--text-sub); margin-bottom: 6px; }
-    .cs-vtype-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .cs-vtype-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
     .cs-vtype-btn {
       padding: 11px 8px; border: 2px solid var(--border);
       border-radius: 8px; background: white;
@@ -559,7 +559,7 @@
 <header class="app-header" style="position:relative;">
   <h1>&#128657; サービス料金計算</h1>
   <p>福祉タクシー ／ 付添い ／ 待機</p>
-  <span class="app-version">v2026.07.07-1</span>
+  <span class="app-version">v2026.12.01-1</span>
 </header>
 
 <nav class="tab-nav">
@@ -684,12 +684,15 @@
           <!-- 車種選択（タクシー時のみ） -->
           <div id="rp-vtype-row" style="display:none;margin-bottom:12px;">
             <label style="font-size:12px;font-weight:700;color:var(--text-sub);margin-bottom:6px;display:block;">車種</label>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
               <button type="button" class="cs-vtype-btn" id="rp-vtype-large" onclick="rpSelectVtype('large')">
-                <span class="icon">&#128656;</span>大型（ワゴン）
+                <span class="icon">&#128656;</span>ヴェルファイア
               </button>
               <button type="button" class="cs-vtype-btn" id="rp-vtype-small" onclick="rpSelectVtype('small')">
-                <span class="icon">&#128663;</span>小型
+                <span class="icon">&#128663;</span>タント
+              </button>
+              <button type="button" class="cs-vtype-btn" id="rp-vtype-every" onclick="rpSelectVtype('every')">
+                <span class="icon">&#128665;</span>エブリィワゴン
               </button>
             </div>
           </div>
@@ -762,10 +765,13 @@
         <div class="card-title">&#128664; 車種</div>
         <div class="vtype-row">
           <button class="vtype-btn" id="m-vtype-large" onclick="mSelectVtype('large')">
-            <span class="icon">&#128656;</span>大型（ワゴン）
+            <span class="icon">&#128656;</span>ヴェルファイア
           </button>
           <button class="vtype-btn" id="m-vtype-small" onclick="mSelectVtype('small')">
-            <span class="icon">&#128663;</span>小型
+            <span class="icon">&#128663;</span>タント
+          </button>
+          <button class="vtype-btn" id="m-vtype-every" onclick="mSelectVtype('every')">
+            <span class="icon">&#128665;</span>エブリィワゴン
           </button>
         </div>
       </div>
@@ -901,11 +907,13 @@
         <div class="card-title">&#128663; 出庫記録</div>
         <div class="form-group">
           <label>車両</label>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
             <button type="button" class="cs-vtype-btn" id="odo-depart-vf"
               onclick="odoDepartSelectVehicle('vellfire')">&#128656; ヴェルファイア</button>
             <button type="button" class="cs-vtype-btn" id="odo-depart-tanto"
               onclick="odoDepartSelectVehicle('tanto')">&#128663; タント</button>
+            <button type="button" class="cs-vtype-btn" id="odo-depart-every"
+              onclick="odoDepartSelectVehicle('every')">&#128665; エブリィワゴン</button>
           </div>
         </div>
         <div class="form-group">
@@ -985,10 +993,13 @@
       <div class="card-title">&#128664; デフォルト車種（福祉タクシー）</div>
       <div class="vtype-row">
         <button class="vtype-btn" id="set-vtype-large" onclick="setDefaultVtype('large')">
-          <span class="icon">&#128656;</span>大型（ワゴン）
+          <span class="icon">&#128656;</span>ヴェルファイア
         </button>
         <button class="vtype-btn" id="set-vtype-small" onclick="setDefaultVtype('small')">
-          <span class="icon">&#128663;</span>小型
+          <span class="icon">&#128663;</span>タント
+        </button>
+        <button class="vtype-btn" id="set-vtype-every" onclick="setDefaultVtype('every')">
+          <span class="icon">&#128665;</span>エブリィワゴン
         </button>
       </div>
       <p style="font-size:12px;color:var(--text-sub);margin-top:10px;">
@@ -1006,7 +1017,7 @@
       </p>
       <table class="fare-table">
         <thead>
-          <tr><th>項目</th><th>大型（ワゴン）</th><th>小型</th></tr>
+          <tr><th>項目</th><th>ヴェルファイア</th><th>タント・エブリィワゴン</th></tr>
         </thead>
         <tbody>
           <tr><td>ワゴン料（片道）</td><td class="amount">¥1,000</td><td class="amount">—</td></tr>
@@ -1129,10 +1140,13 @@
       <label>車種を選択</label>
       <div class="cs-vtype-row">
         <button class="cs-vtype-btn" id="cs-vtype-large" onclick="csSelectVtype('large')">
-          <span class="icon">&#128656;</span>大型（ワゴン）
+          <span class="icon">&#128656;</span>ヴェルファイア
         </button>
         <button class="cs-vtype-btn" id="cs-vtype-small" onclick="csSelectVtype('small')">
-          <span class="icon">&#128663;</span>小型
+          <span class="icon">&#128663;</span>タント
+        </button>
+        <button class="cs-vtype-btn" id="cs-vtype-every" onclick="csSelectVtype('every')">
+          <span class="icon">&#128665;</span>エブリィワゴン
         </button>
       </div>
     </div>
@@ -1267,10 +1281,13 @@ let mVtype       = 'large';
 let odoRecords = []; // [{date, vehicle, vehicleName, staff, departTime, departKm, arriveTime, arriveKm}]
 let odoDepartVehicle = 'vellfire';
 let odoArriveVehicle = 'vellfire';
+// vtype は料金区分のキー（'large' のみ大型料金、それ以外は小型料金）
 const ODO_VEHICLES = [
-  { key: 'vellfire', name: 'ヴェルファイア', emoji: '🚐' },
-  { key: 'tanto',    name: 'タント',         emoji: '🚗' },
+  { key: 'vellfire', vtype: 'large', name: 'ヴェルファイア', emoji: '🚐' },
+  { key: 'tanto',    vtype: 'small', name: 'タント',         emoji: '🚗' },
+  { key: 'every',    vtype: 'every', name: 'エブリィワゴン', emoji: '🚙' },
 ];
+function vehicleByVtype(vtype) { return ODO_VEHICLES.find(v => v.vtype === vtype); }
 
 // URLに ?reset=1 があれば全データをクリア（initより前に実行）
 if (new URLSearchParams(location.search).get('reset') === '1') {
@@ -1316,6 +1333,26 @@ function persistOdo()      { localStorage.setItem('doko_odo',      JSON.stringif
 //  スプレッドシート送信（運転日報）
 // ══════════════════════════════════════
 const SHEET_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycby1MFCyXGDi2KEYRsORXj1EBAwqOJXIm-lKpzlD4QVYM6xxCgjd6zu9eCPZgdsEy70d/exec';
+
+// 運転日報の車両欄は、記録で実際に選んだ車両（福祉タクシー区間の車種）を優先する。
+// 出退庫の時刻・メーターはその車両の当日分。タクシー区間がない記録は従来どおり当日最初の出退庫記録。
+function sheetVehicleInfo(date, segments) {
+  const names = [...new Set((segments || [])
+    .filter(s => s.serviceType === 'taxi')
+    .map(s => vehicleByVtype(s.vtype)?.name)
+    .filter(Boolean))];
+  const first = vehicleByVtype((segments || []).find(s => s.serviceType === 'taxi')?.vtype);
+  const odo = first ? odoGetRec(date, first.key) : odoRecords.find(r => r.date === date);
+  return {
+    vehicle:    names.length ? names.join('・') : (odo ? (odo.vehicleName || '') : ''),
+    departTime: odo ? (odo.departTime || '') : '',
+    departKm:   odo ? (odo.departKm   || '') : '',
+    arriveTime: odo ? (odo.arriveTime  || '') : '',
+    arriveKm:   odo ? (odo.arriveKm    || '') : '',
+    travelKm:   (odo && odo.arriveKm != null && odo.departKm != null)
+                  ? odo.arriveKm - odo.departKm : '',
+  };
+}
 
 function sendToSheet(data) {
   const url = SHEET_WEBHOOK_URL + '?data=' + encodeURIComponent(JSON.stringify(data));
@@ -1446,8 +1483,9 @@ function odoGetRec(today, vehicleKey) {
 
 function odoDepartSelectVehicle(v) {
   odoDepartVehicle = v;
-  ['vf','tanto'].forEach(id => {
-    const key = id === 'vf' ? 'vellfire' : 'tanto';
+  const idMap = { vf: 'vellfire', tanto: 'tanto', every: 'every' };
+  Object.keys(idMap).forEach(id => {
+    const key = idMap[id];
     const btn = document.getElementById('odo-depart-' + id);
     if (btn) btn.className = 'cs-vtype-btn' + (v === key ? ' sel' : '');
   });
@@ -1503,8 +1541,10 @@ function renderOdoTab() {
     // 既に出庫済の車両ボタンを無効化
     const vfBtn    = document.getElementById('odo-depart-vf');
     const tantoBtn = document.getElementById('odo-depart-tanto');
+    const everyBtn = document.getElementById('odo-depart-every');
     if (vfBtn)    { vfBtn.disabled    = !!recs.vellfire; vfBtn.style.opacity    = recs.vellfire ? '0.35' : '1'; }
     if (tantoBtn) { tantoBtn.disabled = !!recs.tanto;    tantoBtn.style.opacity = recs.tanto    ? '0.35' : '1'; }
+    if (everyBtn) { everyBtn.disabled = !!recs.every;    everyBtn.style.opacity = recs.every    ? '0.35' : '1'; }
     // デフォルト：未出庫の最初の車両
     const first = ODO_VEHICLES.find(v => !recs[v.key]);
     if (first) odoDepartVehicle = first.key;
@@ -2203,6 +2243,7 @@ function rpSelectVtype(vtype) {
 function rpUpdateVtypeUI() {
   document.getElementById('rp-vtype-large').className = 'cs-vtype-btn' + (rpVtype === 'large' ? ' sel' : '');
   document.getElementById('rp-vtype-small').className = 'cs-vtype-btn' + (rpVtype === 'small' ? ' sel' : '');
+  document.getElementById('rp-vtype-every').className = 'cs-vtype-btn' + (rpVtype === 'every' ? ' sel' : '');
 }
 
 function toggleDisabilityDiscount() {
@@ -2225,6 +2266,7 @@ function csSelectVtype(vtype) {
   csVtype = vtype;
   document.getElementById('cs-vtype-large').className = 'cs-vtype-btn' + (vtype === 'large' ? ' sel' : '');
   document.getElementById('cs-vtype-small').className = 'cs-vtype-btn' + (vtype === 'small' ? ' sel' : '');
+  document.getElementById('cs-vtype-every').className = 'cs-vtype-btn' + (vtype === 'every' ? ' sel' : '');
   if (!feeManuallyEdited) updateConfirmBreakdown();
 }
 
@@ -2360,7 +2402,7 @@ function renderSegments() {
     const dStr   = h > 0 ? h + '時間' + (m > 0 ? m + '分' : '') : m + '分';
     const bClass = seg.serviceType === 'taxi' ? 'badge-taxi' : seg.serviceType === 'kyuen' ? 'badge-kyuen' : 'badge-taiki';
     const bLabel = seg.serviceType === 'taxi' ? '福祉タクシー' : seg.serviceType === 'kyuen' ? '付添い' : '待機';
-    const vtypeStr = seg.vtype === 'large' ? '大型' : seg.vtype === 'small' ? '小型' : '';
+    const vtypeStr = vehicleByVtype(seg.vtype)?.name || '';
     const isTaxiSeg = seg.serviceType === 'taxi';
     const locStr = isTaxiSeg
       ? (seg.departure || seg.destination ? escHtml((seg.departure||'') + ' → ' + (seg.destination||'')) : '')
@@ -2456,7 +2498,7 @@ function completeSession() {
   persistRecords();
 
   // スプレッドシートに送信
-  const todayOdo = odoRecords.find(r => r.date === record.savedAt.slice(0,10));
+  const vi = sheetVehicleInfo(record.savedAt.slice(0, 10), record.segments);
   sendToSheet({
     type:       'service',
     date:       record.savedAt.slice(0, 10),
@@ -2472,13 +2514,7 @@ function completeSession() {
     duration:   record.duration    || 0,
     fee:        record.fee         || 0,
     memo:       record.memo        || '',
-    departTime: todayOdo ? (todayOdo.departTime || '') : '',
-    departKm:   todayOdo ? (todayOdo.departKm   || '') : '',
-    arriveTime: todayOdo ? (todayOdo.arriveTime  || '') : '',
-    arriveKm:   todayOdo ? (todayOdo.arriveKm    || '') : '',
-    travelKm:   (todayOdo && todayOdo.arriveKm != null && todayOdo.departKm != null)
-                  ? todayOdo.arriveKm - todayOdo.departKm : '',
-    vehicle:    todayOdo ? (todayOdo.vehicleName || '') : '',
+    ...vi,
   });
 
   showToast('✅ 保存しました（' + session.segments.length + '区間）');
@@ -2647,6 +2683,7 @@ function mSelectVtype(vtype) {
   mVtype = vtype;
   document.getElementById('m-vtype-large').className = 'vtype-btn' + (vtype === 'large' ? ' sel' : '');
   document.getElementById('m-vtype-small').className = 'vtype-btn' + (vtype === 'small' ? ' sel' : '');
+  document.getElementById('m-vtype-every').className = 'vtype-btn' + (vtype === 'every' ? ' sel' : '');
   mAutoCalc();
 }
 
@@ -2762,7 +2799,7 @@ function mDoSave() {
   persistRecords();
 
   // スプレッドシート（運転日報）にも送信（リアルタイム記録と同じ形式）
-  const todayOdoM = odoRecords.find(r2 => r2.date === record.savedAt.slice(0, 10));
+  const viM = sheetVehicleInfo(record.savedAt.slice(0, 10), record.segments);
   sendToSheet({
     type:       'service',
     date:       record.savedAt.slice(0, 10),
@@ -2778,12 +2815,7 @@ function mDoSave() {
     duration:   record.duration    || 0,
     fee:        record.fee         || 0,
     memo:       record.memo        || '',
-    departTime: todayOdoM ? (todayOdoM.departTime || '') : '',
-    departKm:   todayOdoM ? (todayOdoM.departKm   || '') : '',
-    arriveTime: todayOdoM ? (todayOdoM.arriveTime  || '') : '',
-    arriveKm:   todayOdoM ? (todayOdoM.arriveKm    || '') : '',
-    travelKm:   (todayOdoM && todayOdoM.arriveKm != null && todayOdoM.departKm != null)
-                  ? todayOdoM.arriveKm - todayOdoM.departKm : '',
+    ...viM,
   });
   showToast('✅ 保存しました（日報シートにも送信）');
 
@@ -2866,7 +2898,7 @@ function buildRecordCard(r) {
       const sh = Math.floor(s.duration / 60), sm = s.duration % 60;
       const sdStr = sh > 0 ? sh + '時間' + (sm > 0 ? sm + '分' : '') : sm + '分';
       const icon  = s.serviceType === 'taxi' ? '🚗' : s.serviceType === 'kyuen' ? '🦮' : '⏳';
-      const vt    = s.vtype === 'large' ? '大型' : s.vtype === 'small' ? '小型' : '';
+      const vt    = vehicleByVtype(s.vtype)?.name || '';
       const locS  = s.serviceType === 'taxi'
         ? ((s.departure||s.destination) ? ` ${escHtml(s.departure||'')} → ${escHtml(s.destination||'')}` : '')
         : (s.place ? ` 📍${escHtml(s.place)}` : '');
@@ -3143,6 +3175,7 @@ function seSelectVtype(v) {
 function seUpdateVtypeUI() {
   document.getElementById('se-vtype-large').className = 'cs-vtype-btn' + (seVtype === 'large' ? ' sel' : '');
   document.getElementById('se-vtype-small').className = 'cs-vtype-btn' + (seVtype === 'small' ? ' sel' : '');
+  document.getElementById('se-vtype-every').className = 'cs-vtype-btn' + (seVtype === 'every' ? ' sel' : '');
 }
 
 function saveSegEdit() {
@@ -3322,7 +3355,7 @@ function printInvoice(id) {
     let label = '';
     let locDetail = '';
     if (s.serviceType === 'taxi') {
-      const vt = s.vtype === 'large' ? '大型（ワゴン）' : s.vtype === 'small' ? '小型' : '';
+      const vt = vehicleByVtype(s.vtype)?.name || '';
       label = `福祉タクシー${vt ? '　' + vt : ''}`;
       if (s.departure || s.destination) locDetail = `${s.departure || ''} → ${s.destination || ''}`;
     } else if (s.serviceType === 'kyuen') {
@@ -3433,6 +3466,7 @@ function setDefaultVtype(vtype) {
   settings.defaultVtype = vtype;
   document.getElementById('set-vtype-large').className = 'vtype-btn' + (vtype === 'large' ? ' sel' : '');
   document.getElementById('set-vtype-small').className = 'vtype-btn' + (vtype === 'small' ? ' sel' : '');
+  document.getElementById('set-vtype-every').className = 'vtype-btn' + (vtype === 'every' ? ' sel' : '');
 }
 function renderSettingsUI() {
   setDefaultVtype(settings.defaultVtype || 'large');
@@ -3548,9 +3582,10 @@ if ('serviceWorker' in navigator) {
 
     <div id="se-vtype-row" style="margin-bottom:12px;">
       <label style="font-size:12px;font-weight:700;color:var(--text-sub);margin-bottom:6px;display:block;">車種</label>
-      <div style="display:flex;gap:8px;">
-        <button class="cs-vtype-btn" id="se-vtype-large" onclick="seSelectVtype('large')">大型（ワゴン）</button>
-        <button class="cs-vtype-btn" id="se-vtype-small" onclick="seSelectVtype('small')">小型</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="cs-vtype-btn" id="se-vtype-large" onclick="seSelectVtype('large')">ヴェルファイア</button>
+        <button class="cs-vtype-btn" id="se-vtype-small" onclick="seSelectVtype('small')">タント</button>
+        <button class="cs-vtype-btn" id="se-vtype-every" onclick="seSelectVtype('every')">エブリィワゴン</button>
       </div>
     </div>
 
