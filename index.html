@@ -493,6 +493,8 @@
 
     /* ── 横向き専用オーバーレイ ── */
     #landscape-overlay { display: none; }
+    /* キーボード表示で縦が縮むと横向き判定されるため、入力中は出さない */
+    body.typing #landscape-overlay { display: none !important; }
     @media screen and (orientation: landscape) and (max-height: 500px) {
       #landscape-overlay {
         display: flex; flex-direction: column;
@@ -559,7 +561,7 @@
 <header class="app-header" style="position:relative;">
   <h1>&#128657; サービス料金計算</h1>
   <p>福祉タクシー ／ 付添い ／ 待機</p>
-  <span class="app-version">v2026.12.01-1</span>
+  <span class="app-version">v2026.12.01-2</span>
 </header>
 
 <nav class="tab-nav">
@@ -3500,6 +3502,11 @@ function showToast(msg) {
 }
 </script>
 <script>
+document.addEventListener('focusin', e => {
+  if (e.target.matches('input, textarea, select')) document.body.classList.add('typing');
+});
+document.addEventListener('focusout', () => document.body.classList.remove('typing'));
+
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js');
