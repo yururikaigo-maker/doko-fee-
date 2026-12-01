@@ -1,4 +1,4 @@
-const CACHE = 'doko-fee-v3';
+const CACHE = 'doko-fee-v4';
 const FILES = [
   './doko_fee.html',
   './manifest.json',
