@@ -1,0 +1,3686 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>サービス料金計算</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#00897b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="サービス料金計算">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <style>
+    :root {
+      --primary: #00897b;
+      --primary-dark: #00695c;
+      --primary-light: #e0f2f1;
+      --taxi: #1565c0;
+      --taxi-bg: #e3f2fd;
+      --kyuen: #6a1b9a;
+      --kyuen-bg: #f3e5f5;
+      --taiki: #e65100;
+      --taiki-bg: #fff3e0;
+      --text: #212121;
+      --text-sub: #757575;
+      --bg: #f0f4f3;
+      --card: #ffffff;
+      --border: #e0e0e0;
+      --danger: #c62828;
+      --danger-bg: #ffebee;
+      --board-color: #2e7d32;
+      --alight-color: #b71c1c;
+      --shadow: 0 2px 8px rgba(0,0,0,0.09);
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Yu Gothic UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── Header ── */
+    .app-header {
+      background: var(--primary);
+      color: white;
+      padding: 13px 20px 11px;
+      position: sticky; top: 0; z-index: 200;
+      box-shadow: 0 2px 6px rgba(0,0,0,.25);
+    }
+    .app-header h1 { font-size: 18px; font-weight: 700; }
+    .app-header p  { font-size: 11px; opacity: .75; margin-top: 2px; }
+    .app-version { position: absolute; top: 10px; right: 14px; font-size: 10px; opacity: .6; }
+
+    /* ── Tab Nav ── */
+    .tab-nav {
+      display: flex; background: white;
+      border-bottom: 2px solid var(--border);
+      position: sticky; top: 54px; z-index: 100;
+      box-shadow: 0 2px 4px rgba(0,0,0,.06);
+    }
+    .tab-btn {
+      flex: 1; padding: 12px 8px 10px;
+      border: none; background: none;
+      font-size: 12px; font-weight: 700; color: var(--text-sub);
+      cursor: pointer; border-bottom: 3px solid transparent;
+      margin-bottom: -2px; transition: color .15s, border-color .15s;
+    }
+    .tab-btn .icon { font-size: 20px; display: block; margin-bottom: 3px; }
+    .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); }
+
+    /* ── Content ── */
+    .content { max-width: 640px; margin: 0 auto; padding: 14px 13px 40px; }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* ── Card ── */
+    .card {
+      background: var(--card); border-radius: var(--radius);
+      padding: 16px; margin-bottom: 12px; box-shadow: var(--shadow);
+    }
+    .card-title {
+      font-size: 13px; font-weight: 700; color: var(--primary-dark);
+      margin-bottom: 12px; display: flex; align-items: center; gap: 6px;
+    }
+
+    /* ── Forms ── */
+    .form-group { margin-bottom: 13px; }
+    .form-group:last-child { margin-bottom: 0; }
+    label { display: block; font-size: 12px; font-weight: 700; color: var(--text-sub); margin-bottom: 5px; }
+    input[type="text"], input[type="number"], select, textarea {
+      width: 100%; padding: 10px 12px;
+      border: 1.5px solid var(--border); border-radius: 8px;
+      font-size: 16px; color: var(--text); background: white;
+      transition: border-color .2s, box-shadow .2s;
+      -webkit-appearance: none; appearance: none;
+    }
+    select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23757575' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 12px center; padding-right: 34px;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none; border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(0,137,123,.12);
+    }
+    textarea { resize: vertical; min-height: 68px; font-size: 15px; }
+
+    /* ── Buttons ── */
+    .btn {
+      display: block; width: 100%; padding: 14px;
+      border: none; border-radius: 10px;
+      font-size: 16px; font-weight: 700; cursor: pointer;
+      transition: opacity .15s, transform .1s; margin-bottom: 8px;
+    }
+    .btn:active { transform: scale(.97); }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-outline  { background: var(--primary-light); color: var(--primary-dark); }
+    .btn-danger   { background: var(--danger-bg); color: var(--danger); }
+    .btn:disabled { opacity: .4; cursor: not-allowed; }
+
+    /* ── Service type pills ── */
+    .stype-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .stype-btn {
+      padding: 13px 10px; border: 2px solid var(--border);
+      border-radius: var(--radius); background: white;
+      cursor: pointer; text-align: center;
+      font-size: 14px; font-weight: 700; color: var(--text-sub);
+      transition: all .2s;
+    }
+    .stype-btn .icon { font-size: 26px; display: block; margin-bottom: 4px; }
+    .stype-btn.sel-taxi  { border-color: var(--taxi);  background: var(--taxi-bg);  color: var(--taxi); }
+    .stype-btn.sel-kyuen { border-color: var(--kyuen); background: var(--kyuen-bg); color: var(--kyuen); }
+    .stype-btn.sel-taiki { border-color: var(--taiki); background: var(--taiki-bg); color: var(--taiki); }
+
+    /* ── Vehicle type pills ── */
+    .vtype-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .vtype-btn {
+      padding: 10px 8px; border: 2px solid var(--border);
+      border-radius: 8px; background: white;
+      cursor: pointer; text-align: center;
+      font-size: 13px; font-weight: 700; color: var(--text-sub);
+      transition: all .2s;
+    }
+    .vtype-btn .icon { font-size: 20px; display: block; margin-bottom: 3px; }
+    .vtype-btn.sel { border-color: var(--taxi); background: var(--taxi-bg); color: var(--taxi); }
+
+    /* ══════════════════════
+       RECORDING PHASE
+    ══════════════════════ */
+    .session-bar {
+      background: var(--primary-dark); color: white;
+      border-radius: var(--radius); padding: 13px 16px;
+      margin-bottom: 12px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .sb-name { font-size: 16px; font-weight: 700; }
+    .sb-sub  { font-size: 11px; opacity: .8; margin-top: 2px; }
+    .sb-total-val { font-size: 22px; font-weight: 800; }
+    .sb-total-lbl { font-size: 10px; opacity: .8; text-align: right; }
+
+    .action-card {
+      border-radius: var(--radius); padding: 18px 16px 16px;
+      margin-bottom: 12px; box-shadow: var(--shadow); text-align: center;
+    }
+    .action-card.state-idle   { background: #e8f5e9; }
+    .action-card.state-riding { background: var(--danger-bg); }
+
+    .clock-display {
+      font-size: 13px; font-weight: 700; color: var(--text-sub);
+      margin-bottom: 10px; letter-spacing: .5px;
+    }
+    .board-time-info { font-size: 14px; font-weight: 700; color: var(--alight-color); margin-bottom: 10px; }
+    /* タクシーメーター */
+    .taxi-meter {
+      background: #1a1a2e;
+      border-radius: 14px;
+      padding: 18px 16px 14px;
+      margin-bottom: 14px;
+      text-align: center;
+      box-shadow: 0 4px 20px rgba(0,0,0,.35);
+    }
+    .meter-label {
+      color: #9e9e9e; font-size: 10px; letter-spacing: 2px;
+      text-transform: uppercase; margin-bottom: 4px;
+    }
+    .meter-fee {
+      font-size: 50px; font-weight: 900; color: #00e676;
+      letter-spacing: -2px; font-variant-numeric: tabular-nums;
+      line-height: 1; margin-bottom: 10px;
+    }
+    .meter-time-row {
+      display: flex; justify-content: center; align-items: baseline; gap: 6px;
+      border-top: 1px solid #2e2e4e; padding-top: 8px;
+    }
+    .meter-time-label { color: #9e9e9e; font-size: 11px; }
+    .elapsed-display {
+      font-size: 26px; font-weight: 800; color: #e0e0e0;
+      font-variant-numeric: tabular-nums; letter-spacing: -1px;
+    }
+
+    /* recording phase: service type row */
+    .rp-stype-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .rp-stype-btn {
+      padding: 10px 6px; border: 2px solid var(--border);
+      border-radius: 8px; background: white;
+      cursor: pointer; text-align: center;
+      font-size: 13px; font-weight: 700; color: var(--text-sub); transition: all .2s;
+    }
+    .rp-stype-row { grid-template-columns: 1fr 1fr 1fr !important; }
+    .rp-stype-btn.sel-taxi  { border-color: var(--taxi);  background: var(--taxi-bg);  color: var(--taxi); }
+    .rp-stype-btn.sel-kyuen { border-color: var(--kyuen); background: var(--kyuen-bg); color: var(--kyuen); }
+    .rp-stype-btn.sel-taiki { border-color: var(--taiki); background: var(--taiki-bg); color: var(--taiki); }
+
+    .dep-row { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
+    .dep-row input { flex: 1; font-size: 15px; }
+
+    .btn-board {
+      background: var(--board-color); color: white;
+      font-size: 20px; padding: 18px; border-radius: 14px;
+      box-shadow: 0 4px 12px rgba(46,125,50,.35);
+    }
+    .btn-alight {
+      background: var(--alight-color); color: white;
+      font-size: 20px; padding: 18px; border-radius: 14px;
+      box-shadow: 0 4px 12px rgba(183,28,28,.35);
+    }
+
+    /* ══════════════════════
+       ALIGHT CONFIRMATION
+    ══════════════════════ */
+    .confirm-overlay {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,.5);
+      z-index: 9100;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .confirm-overlay.show { display: flex; }
+    .confirm-sheet {
+      background: white;
+      border-radius: 20px 20px 0 0;
+      padding: 20px 18px 36px;
+      width: 100%;
+      max-width: 640px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .cs-handle {
+      width: 36px; height: 4px; background: var(--border);
+      border-radius: 2px; margin: 0 auto 16px;
+    }
+    .cs-title {
+      font-size: 16px; font-weight: 800; text-align: center;
+      margin-bottom: 16px; color: var(--text);
+    }
+    .cs-summary {
+      background: var(--bg); border-radius: 10px;
+      padding: 12px 14px; margin-bottom: 14px;
+      font-size: 14px; line-height: 2;
+    }
+    .cs-summary strong { color: var(--primary-dark); }
+
+    /* vehicle select inside sheet */
+    .cs-vtype { margin-bottom: 14px; }
+    .cs-vtype label { font-size: 12px; font-weight: 700; color: var(--text-sub); margin-bottom: 6px; }
+    .cs-vtype-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .cs-vtype-btn {
+      padding: 11px 8px; border: 2px solid var(--border);
+      border-radius: 8px; background: white;
+      cursor: pointer; text-align: center;
+      font-size: 13px; font-weight: 700; color: var(--text-sub); transition: all .2s;
+    }
+    .cs-vtype-btn .icon { font-size: 22px; display: block; margin-bottom: 3px; }
+    .cs-vtype-btn.sel { border-color: var(--taxi); background: var(--taxi-bg); color: var(--taxi); }
+
+    /* breakdown */
+    .cs-breakdown {
+      background: #f8fffe; border: 1px solid #b2dfdb;
+      border-radius: 10px; padding: 10px 14px;
+      margin-bottom: 14px; font-size: 13px; line-height: 1.9;
+      color: var(--text-sub);
+    }
+    .cs-breakdown .bd-total {
+      font-size: 16px; font-weight: 800; color: var(--primary-dark);
+      border-top: 1px solid var(--border); margin-top: 6px;
+      padding-top: 6px;
+    }
+
+    /* fee edit row */
+    .cs-fee-row { margin-bottom: 14px; }
+    .cs-fee-row label { font-size: 12px; font-weight: 700; color: var(--text-sub); margin-bottom: 5px; }
+    .cs-fee-input-wrap { position: relative; }
+    .cs-fee-input-wrap .yen {
+      position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+      font-size: 18px; font-weight: 700; color: var(--text-sub);
+    }
+    .cs-fee-input-wrap input {
+      padding-left: 28px;
+      font-size: 24px; font-weight: 800; color: var(--primary-dark);
+      border-color: var(--primary);
+    }
+
+    /* dest row */
+    .cs-dest-row { margin-bottom: 16px; }
+    .cs-dest-row label { font-size: 12px; font-weight: 700; color: var(--text-sub); margin-bottom: 5px; }
+
+    /* passenger count row */
+    .pax-row { margin-bottom: 14px; }
+    .pax-row > label { font-size: 12px; font-weight: 700; color: var(--text-sub); margin-bottom: 6px; display: block; }
+    .pax-row-inner { display: flex; gap: 12px; }
+    .pax-col { flex: 1; text-align: center; }
+    .pax-col > label { font-size: 12px; font-weight: 700; color: var(--text-sub); margin-bottom: 5px; display: block; }
+    .pax-col input { text-align: center; font-size: 22px; font-weight: 800; color: var(--primary-dark); }
+    .pax-total-label { font-size: 12px; font-weight: 700; color: var(--text-sub); margin-bottom: 5px; }
+    .pax-total-val { font-size: 22px; font-weight: 800; color: var(--primary-dark); padding: 10px 0; }
+
+    .cs-confirm-btn {
+      background: var(--primary); color: white;
+      font-size: 17px; font-weight: 800; padding: 15px;
+      border: none; border-radius: 12px; width: 100%;
+      cursor: pointer; transition: background .2s;
+    }
+    .cs-confirm-btn:active { background: var(--primary-dark); }
+
+    /* ── Segments list ── */
+    .segs-header { font-size: 12px; font-weight: 700; color: var(--text-sub); padding: 4px 4px 6px; }
+    .seg-card {
+      background: var(--card); border-radius: 10px;
+      padding: 11px 13px; margin-bottom: 8px;
+      box-shadow: var(--shadow); position: relative;
+    }
+    .seg-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+    .seg-left { display: flex; align-items: center; gap: 7px; }
+    .seg-num  { font-size: 11px; font-weight: 700; color: var(--text-sub); }
+    .seg-fee  { font-size: 18px; font-weight: 800; color: var(--primary-dark); }
+    .seg-times { font-size: 13px; font-weight: 600; margin-bottom: 3px; }
+    .seg-meta  { font-size: 12px; color: var(--text-sub); }
+    .seg-del {
+      position: absolute; top: 9px; right: 9px;
+      background: none; border: none; font-size: 15px;
+      cursor: pointer; color: var(--border); padding: 4px; border-radius: 50%;
+      transition: color .2s, background .2s;
+    }
+    .seg-del:hover { color: var(--danger); background: var(--danger-bg); }
+
+    .session-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 4px; }
+    .btn-cancel-session { background: var(--danger-bg); color: var(--danger); font-size: 14px; padding: 13px; }
+    .btn-complete       { background: var(--primary); color: white; font-size: 14px; padding: 13px; }
+
+    /* ── Manual mode ── */
+    .mode-toggle { text-align: center; margin-bottom: 12px; }
+    .mode-toggle button {
+      background: none; border: none; color: var(--primary);
+      font-size: 13px; font-weight: 600; cursor: pointer;
+      text-decoration: underline; padding: 4px 8px;
+    }
+    .time-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .time-selects { display: flex; align-items: center; gap: 4px; }
+    .time-selects select { flex: 1; padding: 10px 4px; text-align: center; font-size: 16px; }
+    .time-colon { font-size: 20px; font-weight: 700; flex-shrink: 0; }
+    .route-row { display: flex; align-items: center; gap: 8px; }
+    .route-row input { flex: 1; }
+    .route-arrow { font-size: 20px; color: var(--text-sub); flex-shrink: 0; }
+
+    .m-fee-result {
+      background: linear-gradient(135deg, #00897b, #00695c);
+      color: white; border-radius: var(--radius);
+      padding: 18px 16px; text-align: center;
+      margin-bottom: 12px; display: none;
+    }
+    .m-fee-result.show { display: block; }
+    .mfr-label  { font-size: 12px; opacity: .85; margin-bottom: 4px; }
+    .mfr-amount { font-size: 38px; font-weight: 800; }
+    .mfr-detail { font-size: 12px; opacity: .8; margin-top: 6px; line-height: 1.8; }
+    .m-fee-error {
+      background: var(--danger-bg); color: var(--danger);
+      border-radius: var(--radius); padding: 11px 15px;
+      font-size: 14px; font-weight: 700; text-align: center;
+      margin-bottom: 12px; display: none;
+    }
+    .m-fee-error.show { display: block; }
+
+    /* ── Record List ── */
+    .summary-bar {
+      display: flex; background: white;
+      border-radius: var(--radius); box-shadow: var(--shadow);
+      margin-bottom: 12px; overflow: hidden;
+    }
+    .summary-item { flex: 1; padding: 12px 8px; text-align: center; border-right: 1px solid var(--border); }
+    .summary-item:last-child { border-right: none; }
+    .s-val { font-size: 19px; font-weight: 800; color: var(--primary-dark); }
+    .s-lbl { font-size: 10px; color: var(--text-sub); margin-top: 2px; }
+    .filter-row { display: flex; gap: 8px; margin-bottom: 12px; }
+    .filter-row select { flex: 1; font-size: 14px; padding: 8px 10px; }
+    .date-header {
+      font-size: 12px; font-weight: 700; color: var(--text-sub);
+      padding: 6px 4px 4px; margin-top: 4px;
+      display: flex; justify-content: space-between;
+    }
+    .rec-card {
+      background: var(--card); border-radius: var(--radius);
+      padding: 13px 14px 11px; margin-bottom: 9px;
+      box-shadow: var(--shadow); position: relative;
+    }
+    .rec-top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 7px; }
+    .rec-customer { font-size: 16px; font-weight: 700; }
+    .rec-fee { font-size: 19px; font-weight: 800; color: var(--primary-dark); }
+    .rec-middle { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-bottom: 5px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 700; }
+    .badge-taxi  { background: var(--taxi-bg);  color: var(--taxi); }
+    .badge-kyuen { background: var(--kyuen-bg); color: var(--kyuen); }
+    .badge-taiki { background: var(--taiki-bg); color: var(--taiki); }
+    .badge-multi { background: #f5f5f5; color: #555; }
+    .rec-route { font-size: 13px; color: var(--text-sub); }
+    .rec-bottom {
+      font-size: 12px; color: var(--text-sub);
+      display: flex; flex-wrap: wrap; gap: 8px;
+      border-top: 1px solid var(--border); padding-top: 7px; margin-top: 3px;
+    }
+    .rec-segs-toggle {
+      font-size: 12px; color: var(--primary); font-weight: 600;
+      cursor: pointer; text-decoration: underline;
+      margin-top: 5px; display: inline-block;
+    }
+    .rec-segs-detail { margin-top: 5px; }
+    .rec-seg-row {
+      font-size: 12px; color: var(--text-sub);
+      padding: 4px 8px; background: var(--bg);
+      border-radius: 6px; margin-bottom: 3px; line-height: 1.7;
+    }
+    .rec-del {
+      background: none; border: none; font-size: 17px;
+      cursor: pointer; color: var(--border); padding: 4px; border-radius: 50%;
+      transition: color .2s, background .2s;
+      touch-action: manipulation;
+    }
+    .rec-del:hover { color: var(--danger); background: var(--danger-bg); }
+    .empty-state { text-align: center; padding: 48px 20px; color: var(--text-sub); }
+    .empty-state .e-icon { font-size: 50px; margin-bottom: 12px; }
+
+    /* ── Settings ── */
+    .dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .dot-taxi  { background: var(--taxi); }
+    .dot-kyuen { background: var(--kyuen); }
+    .svc-label { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; margin-bottom: 8px; }
+    .fare-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+    .fare-table th, .fare-table td {
+      padding: 7px 10px; border: 1px solid var(--border); text-align: left;
+    }
+    .fare-table th { background: var(--bg); font-weight: 700; font-size: 12px; }
+    .fare-table td.amount { text-align: right; font-weight: 700; color: var(--primary-dark); }
+
+    /* ── Toast ── */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: #323232; color: white;
+      padding: 11px 22px; border-radius: 24px;
+      font-size: 14px; font-weight: 600; z-index: 999;
+      pointer-events: none; opacity: 0;
+      transition: transform .3s, opacity .3s;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+
+    @media (min-width: 600px) {
+      .tab-btn .icon { display: inline; font-size: 15px; margin-bottom: 0; margin-right: 4px; }
+      .tab-btn { font-size: 13px; }
+    }
+
+    @media print {
+      @page { size: A5 landscape; margin: 6mm; }
+      body > *:not(#invoiceOverlay) { display: none !important; }
+      #invoiceOverlay {
+        display: block !important;
+        position: static !important;
+        background: none !important;
+        overflow: visible !important;
+      }
+      #invoiceContent {
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        max-width: 100% !important;
+        font-size: 11px;
+        zoom: 0.82;
+      }
+      .inv-no-print { display: none !important; }
+    }
+
+    /* ── 横向き専用オーバーレイ ── */
+    #landscape-overlay { display: none; }
+    /* キーボード表示で縦が縮むと横向き判定されるため、入力中は出さない */
+    body.typing #landscape-overlay { display: none !important; }
+    @media screen and (orientation: landscape) and (max-height: 500px) {
+      #landscape-overlay {
+        display: flex; flex-direction: column;
+        position: fixed; inset: 0; z-index: 9000;
+        background: #0d1117; box-sizing: border-box;
+        padding: env(safe-area-inset-top, 10px) env(safe-area-inset-right, 24px) env(safe-area-inset-bottom, 14px) env(safe-area-inset-left, 24px);
+      }
+      #ls-top {
+        display: flex; justify-content: space-between; align-items: center;
+        margin-bottom: 2px;
+      }
+      #ls-label { font-size: 13px; color: #9e9e9e; }
+      #ls-customer { font-weight: 700; color: #e0e0e0; font-size: 15px; }
+      #ls-clock { font-size: 13px; color: #9e9e9e; }
+      #ls-fare {
+        font-size: 86px; font-weight: 900; color: #00e676;
+        letter-spacing: -3px; font-variant-numeric: tabular-nums;
+        line-height: 1; text-align: center; flex: 1;
+        display: flex; align-items: center; justify-content: center;
+      }
+      #ls-fare-label { text-align: center; color: #9e9e9e; font-size: 11px; letter-spacing: 2px; margin-top: -6px; margin-bottom: 8px; }
+      #ls-elapsed-row { display: flex; align-items: baseline; justify-content: center; gap: 10px; margin-bottom: 12px; }
+      #ls-elapsed-label { color: #9e9e9e; font-size: 13px; }
+      #ls-elapsed { font-size: 40px; font-weight: 800; color: #e0e0e0; font-variant-numeric: tabular-nums; letter-spacing: -1px; }
+      #ls-board-info { color: #ffb74d; font-size: 13px; font-weight: 700; }
+      #ls-btn-area { display: flex; gap: 10px; }
+      #ls-alight-btn {
+        flex: 1; padding: 14px; font-size: 20px; font-weight: 700;
+        background: #c62828; color: white; border: none; border-radius: 12px; cursor: pointer;
+      }
+      #ls-idle-msg { display: none; }
+      #ls-idle-msg.show { display: flex; align-items: center; justify-content: center; flex: 1; color: #9e9e9e; font-size: 18px; }
+      #ls-idle-controls {
+        flex: 1; display: none; flex-direction: column;
+        justify-content: center; gap: 10px;
+      }
+      #ls-stype-row { display: flex; gap: 8px; }
+      .ls-stype-btn {
+        flex: 1; padding: 10px 4px; border-radius: 10px;
+        background: #1e1e1e; color: #9e9e9e;
+        font-size: 15px; font-weight: 700; text-align: center;
+        border: 2px solid #333; cursor: pointer;
+      }
+      .ls-stype-btn.ls-sel-taxi  { background: #0d2137; color: #64b5f6; border-color: #1565c0; }
+      .ls-stype-btn.ls-sel-kyuen { background: #0d1f0d; color: #81c784; border-color: #2e7d32; }
+      .ls-stype-btn.ls-sel-taiki { background: #1f1800; color: #ffcc02; border-color: #e65100; }
+      #ls-board-btn {
+        padding: 16px; border-radius: 12px;
+        background: #1565c0; color: white;
+        font-size: 20px; font-weight: 900; text-align: center; cursor: pointer;
+      }
+      #ls-complete-btn {
+        padding: 14px; border-radius: 12px;
+        background: #00695c; color: white;
+        font-size: 17px; font-weight: 800; text-align: center; cursor: pointer;
+        display: none;
+      }
+      #ls-complete-btn.ls-active { display: block; }
+    }
+  </style>
+</head>
+<body>
+
+<header class="app-header" style="position:relative;">
+  <h1>&#128657; サービス料金計算</h1>
+  <p>福祉タクシー ／ 付添い ／ 待機</p>
+  <span class="app-version">v2026.12.01-2</span>
+</header>
+
+<nav class="tab-nav">
+  <button class="tab-btn active" onclick="switchTab('input')" id="tab-input">
+    <span class="icon">&#9999;&#65039;</span>入力
+  </button>
+  <button class="tab-btn" onclick="switchTab('list')" id="tab-list">
+    <span class="icon">&#128203;</span>記録一覧
+  </button>
+  <button class="tab-btn" onclick="switchTab('odo')" id="tab-odo">
+    <span class="icon">&#128663;</span>出退庫
+  </button>
+  <button class="tab-btn" onclick="switchTab('settings')" id="tab-settings">
+    <span class="icon">&#9881;&#65039;</span>設定
+  </button>
+</nav>
+
+<!-- ═══════════════════════
+     TAB: 入力
+═══════════════════════ -->
+<div class="tab-panel active" id="panel-input">
+  <div class="content">
+
+    <!-- ── セットアップ画面 ── -->
+    <div id="phase-setup">
+      <div class="card">
+        <div class="card-title">&#128204; サービス種別（最初の区間）</div>
+        <div class="stype-row">
+          <button class="stype-btn" id="btn-taxi" onclick="selectService('taxi')">
+            <span class="icon">&#128663;</span>福祉タクシー
+          </button>
+          <button class="stype-btn" id="btn-kyuen" onclick="selectService('kyuen')">
+            <span class="icon">&#129761;</span>付添い
+          </button>
+          <button class="stype-btn" id="btn-taiki" onclick="selectService('taiki')">
+            <span class="icon">&#9203;</span>待機
+          </button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">&#128101; 基本情報</div>
+        <div class="form-group">
+          <label>お客様名</label>
+          <input type="text" id="customerName" placeholder="例：山田 太郎">
+        </div>
+        <div class="form-group">
+          <label>担当スタッフ名</label>
+          <select id="staffName">
+            <option value="">（選択してください）</option>
+            <option value="熊木志津乃">熊木志津乃</option>
+            <option value="井上美季子">井上美季子</option>
+            <option value="熊木伸一">熊木伸一</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label>乗車人数</label>
+          <div style="display:flex;gap:16px;align-items:center;">
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span style="font-size:13px;font-weight:700;color:var(--text-sub);">男性</span>
+              <button type="button" onclick="changePax('paxMale',-1)" style="width:30px;height:30px;border-radius:50%;border:1.5px solid var(--border);background:#f5f5f5;font-size:16px;cursor:pointer;">－</button>
+              <span id="paxMaleVal" style="font-size:18px;font-weight:800;min-width:24px;text-align:center;">0</span>
+              <button type="button" onclick="changePax('paxMale',1)"  style="width:30px;height:30px;border-radius:50%;border:1.5px solid var(--border);background:#f5f5f5;font-size:16px;cursor:pointer;">＋</button>
+              <span style="font-size:12px;color:var(--text-sub);">名</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span style="font-size:13px;font-weight:700;color:var(--text-sub);">女性</span>
+              <button type="button" onclick="changePax('paxFemale',-1)" style="width:30px;height:30px;border-radius:50%;border:1.5px solid var(--border);background:#f5f5f5;font-size:16px;cursor:pointer;">－</button>
+              <span id="paxFemaleVal" style="font-size:18px;font-weight:800;min-width:24px;text-align:center;">0</span>
+              <button type="button" onclick="changePax('paxFemale',1)"  style="width:30px;height:30px;border-radius:50%;border:1.5px solid var(--border);background:#f5f5f5;font-size:16px;cursor:pointer;">＋</button>
+              <span style="font-size:12px;color:var(--text-sub);">名</span>
+            </div>
+          </div>
+        </div>
+        <div class="form-group" style="margin-top:14px;margin-bottom:0;">
+          <label>障害者割引</label>
+          <button type="button" id="btn-disability" onclick="toggleDisabilityDiscount()"
+            style="width:100%;padding:11px 14px;border-radius:8px;border:2px solid var(--border);
+            background:white;font-size:14px;font-weight:700;cursor:pointer;color:var(--text-sub);
+            text-align:left;transition:background .15s,border-color .15s,color .15s;">
+            ♿ 障害者割引　なし
+          </button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">&#128221; メモ・備考（任意）</div>
+        <textarea id="setupMemo" placeholder="全体的なメモ"></textarea>
+      </div>
+      <button class="btn btn-primary" onclick="startSession()" style="font-size:18px;padding:16px;">
+        &#9654;&#65038; 記録を開始する
+      </button>
+      <div class="mode-toggle">
+        <button onclick="switchToManual()">時刻を手動で入力する場合はこちら</button>
+      </div>
+    </div>
+
+    <!-- ── 記録中画面 ── -->
+    <div id="phase-recording" style="display:none;">
+      <div class="session-bar">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div>
+            <div class="sb-name" id="rp-customer"></div>
+            <div class="sb-sub"  id="rp-staff"></div>
+            <div id="wakelock-status" style="font-size:10px;margin-top:2px;"></div>
+          </div>
+          <button type="button" onclick="openSessionEdit()" style="padding:5px 9px;font-size:12px;border-radius:6px;border:1.5px solid var(--border);background:#f5f5f5;cursor:pointer;color:var(--text-sub);">✏️ 編集</button>
+        </div>
+        <div>
+          <div class="sb-total-val" id="rp-totalFee">¥0</div>
+          <div class="sb-total-lbl">合計金額</div>
+        </div>
+      </div>
+
+      <div class="action-card state-idle" id="action-card">
+        <!-- 待機状態 -->
+        <div id="state-idle">
+          <div class="clock-display" id="clock-display">00:00:00</div>
+          <div class="rp-stype-row">
+            <button class="rp-stype-btn" id="rp-btn-taxi"  onclick="rpSelectStype('taxi')">&#128663; 福祉タクシー</button>
+            <button class="rp-stype-btn" id="rp-btn-kyuen" onclick="rpSelectStype('kyuen')">&#129761; 付添い</button>
+            <button class="rp-stype-btn" id="rp-btn-taiki" onclick="rpSelectStype('taiki')">&#9203; 待機</button>
+          </div>
+          <!-- 車種選択（タクシー時のみ） -->
+          <div id="rp-vtype-row" style="display:none;margin-bottom:12px;">
+            <label style="font-size:12px;font-weight:700;color:var(--text-sub);margin-bottom:6px;display:block;">車種</label>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+              <button type="button" class="cs-vtype-btn" id="rp-vtype-large" onclick="rpSelectVtype('large')">
+                <span class="icon">&#128656;</span>ヴェルファイア
+              </button>
+              <button type="button" class="cs-vtype-btn" id="rp-vtype-small" onclick="rpSelectVtype('small')">
+                <span class="icon">&#128663;</span>タント
+              </button>
+              <button type="button" class="cs-vtype-btn" id="rp-vtype-every" onclick="rpSelectVtype('every')">
+                <span class="icon">&#128665;</span>エブリィワゴン
+              </button>
+            </div>
+          </div>
+          <div class="dep-row">
+            <label id="rp-dep-label" style="font-size:12px;font-weight:700;color:var(--text-sub);margin-bottom:5px;display:block;">出発地（任意）</label>
+            <input type="text" id="rp-departure" placeholder="出発地（任意）">
+          </div>
+          <!-- 救援・待機用：場所入力（タクシー時は非表示） -->
+          <div class="dep-row" id="rp-place-row" style="display:none;">
+            <label style="font-size:12px;font-weight:700;color:var(--text-sub);margin-bottom:5px;display:block;">場所（任意）</label>
+            <input type="text" id="rp-place" placeholder="例：自宅、デニーズ">
+          </div>
+          <button class="btn btn-board" id="btn-board" onclick="doBoardTime()">&#128663; 乗車する</button>
+        </div>
+
+        <!-- 乗車中状態 -->
+        <div id="state-riding" style="display:none;">
+          <div class="board-time-info" id="rp-boardInfo">乗車: 09:15</div>
+          <!-- タクシーメーター -->
+          <div class="taxi-meter">
+            <div class="meter-label" id="rp-meter-label">現在の料金（目安）</div>
+            <div class="meter-fee" id="rp-meter-fee">¥0</div>
+            <div class="meter-time-row">
+              <span class="meter-time-label">経過時間</span>
+              <span class="elapsed-display" id="rp-elapsed">00:00</span>
+            </div>
+            <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.12);display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-size:11px;color:#aaa;">途中経過合計（記録済）</span>
+              <span id="rp-running-total" style="font-size:15px;font-weight:800;color:#ffe082;">¥0</span>
+            </div>
+          </div>
+          <button class="btn btn-alight" onclick="doAlightTime()">&#128689;&#65039; 下車する</button>
+        </div>
+      </div>
+
+      <!-- 区間一覧 -->
+      <div id="segments-area" style="display:none;">
+        <div class="segs-header">&#128203; 記録済み区間</div>
+        <div id="segments-list"></div>
+      </div>
+
+      <!-- セッション終了 -->
+      <div class="session-actions">
+        <button class="btn btn-cancel-session" onclick="cancelSession()">&#10005; キャンセル</button>
+        <button class="btn btn-complete" id="btn-complete" onclick="completeSession()" disabled>&#128190; 完了・保存</button>
+      </div>
+    </div>
+
+    <!-- ── 手動入力画面 ── -->
+    <div id="phase-manual" style="display:none;">
+      <div class="card" style="margin-bottom:10px;">
+        <button class="btn btn-outline" onclick="switchToLive()" style="margin:0;">&#8592; リアルタイム記録に戻る</button>
+      </div>
+      <div class="card">
+        <div class="card-title">&#128204; サービス種別</div>
+        <div class="stype-row">
+          <button class="stype-btn" id="m-btn-taxi"  onclick="mSelectService('taxi')">
+            <span class="icon">&#128663;</span>福祉タクシー
+          </button>
+          <button class="stype-btn" id="m-btn-kyuen" onclick="mSelectService('kyuen')">
+            <span class="icon">&#129761;</span>付添い
+          </button>
+          <button class="stype-btn" id="m-btn-taiki" onclick="mSelectService('taiki')">
+            <span class="icon">&#9203;</span>待機
+          </button>
+        </div>
+      </div>
+      <!-- 車種（タクシーのみ表示） -->
+      <div class="card" id="m-vtype-card" style="display:none;">
+        <div class="card-title">&#128664; 車種</div>
+        <div class="vtype-row">
+          <button class="vtype-btn" id="m-vtype-large" onclick="mSelectVtype('large')">
+            <span class="icon">&#128656;</span>ヴェルファイア
+          </button>
+          <button class="vtype-btn" id="m-vtype-small" onclick="mSelectVtype('small')">
+            <span class="icon">&#128663;</span>タント
+          </button>
+          <button class="vtype-btn" id="m-vtype-every" onclick="mSelectVtype('every')">
+            <span class="icon">&#128665;</span>エブリィワゴン
+          </button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">&#128101; 基本情報</div>
+        <div class="form-group">
+          <label>お客様名</label>
+          <input type="text" id="m-customerName" placeholder="例：山田 太郎">
+        </div>
+        <div class="form-group">
+          <label>担当スタッフ名</label>
+          <select id="m-staffName">
+            <option value="">（選択してください）</option>
+            <option value="熊木志津乃">熊木志津乃</option>
+            <option value="井上美季子">井上美季子</option>
+            <option value="熊木伸一">熊木伸一</option>
+          </select>
+        </div>
+      </div>
+      <!-- タクシー：出発地→目的地 -->
+      <div class="card" id="m-route-card">
+        <div class="card-title">&#128205; 移動区間</div>
+        <div class="route-row">
+          <input type="text" id="m-departure"   placeholder="出発地">
+          <span class="route-arrow">&#8594;</span>
+          <input type="text" id="m-destination" placeholder="目的地">
+        </div>
+      </div>
+      <!-- 救援・待機：場所 -->
+      <div class="card" id="m-place-card" style="display:none;">
+        <div class="card-title">&#128205; 場所</div>
+        <input type="text" id="m-place" placeholder="例：自宅、デニーズ">
+      </div>
+      <!-- タクシー：有料道路料金 -->
+      <div class="card" id="m-toll-card" style="display:none;">
+        <div class="card-title">&#128739;&#65039; 有料道路料金（ETCなど・実費）</div>
+        <div class="cs-fee-input-wrap">
+          <span class="yen">¥</span>
+          <input type="number" id="m-tollFee" min="0" step="10" value="0" placeholder="0" oninput="mAutoCalc()">
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title" id="m-time-label">&#9202;&#65039; 時刻</div>
+        <div class="time-grid">
+          <div class="form-group" style="margin-bottom:0">
+            <label id="m-board-label">乗車時刻</label>
+            <div class="time-selects">
+              <select id="m-boardH" onchange="mAutoCalc()"></select>
+              <span class="time-colon">:</span>
+              <select id="m-boardM" onchange="mAutoCalc()"></select>
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom:0">
+            <label id="m-alight-label">下車時刻</label>
+            <div class="time-selects">
+              <select id="m-alightH" onchange="mAutoCalc()"></select>
+              <span class="time-colon">:</span>
+              <select id="m-alightM" onchange="mAutoCalc()"></select>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">&#128101; 乗車人数</div>
+        <div class="pax-row-inner">
+          <div class="pax-col">
+            <label>男性（人）</label>
+            <input type="number" id="m-paxMale" min="0" value="1">
+          </div>
+          <div class="pax-col">
+            <label>女性（人）</label>
+            <input type="number" id="m-paxFemale" min="0" value="0">
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">&#128221; メモ・備考</div>
+        <textarea id="m-memo" placeholder="自由記入（任意）"></textarea>
+      </div>
+      <div class="m-fee-error" id="m-feeError"></div>
+      <div class="m-fee-result" id="m-feeResult">
+        <div class="mfr-label">料金（目安）</div>
+        <div class="mfr-amount" id="m-feeAmount">¥0</div>
+        <div class="mfr-detail" id="m-feeDetail"></div>
+      </div>
+      <button class="btn btn-outline"  onclick="mDoCalc()">&#128260; 計算する</button>
+      <button class="btn btn-primary"  onclick="mDoSave()">&#128190; 保存する</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════════════════
+     TAB: 記録一覧
+═══════════════════════ -->
+<div class="tab-panel" id="panel-list">
+  <div class="content">
+    <div class="summary-bar">
+      <div class="summary-item"><div class="s-val" id="s-count">0</div><div class="s-lbl">件</div></div>
+      <div class="summary-item"><div class="s-val" id="s-fee">¥0</div><div class="s-lbl">合計金額</div></div>
+      <div class="summary-item"><div class="s-val" id="s-time">0</div><div class="s-lbl">合計時間(分)</div></div>
+    </div>
+    <div class="filter-row">
+      <select id="filterType" onchange="renderList()">
+        <option value="">すべての種別</option>
+        <option value="taxi">福祉タクシー</option>
+        <option value="kyuen">付添い</option>
+        <option value="taiki">待機</option>
+      </select>
+    </div>
+    <div id="recordList"></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════
+     TAB: 設定
+═══════════════════════ -->
+<!-- ═══════════════════════
+     TAB: 出退庫
+═══════════════════════ -->
+<div class="tab-panel" id="panel-odo">
+  <div class="content">
+
+    <!-- 今日の状態 -->
+    <div class="card" id="odo-today-card">
+      <div class="card-title">&#128197; 本日の記録</div>
+      <div id="odo-today-status"></div>
+    </div>
+
+    <!-- 出庫フォーム -->
+    <div id="odo-depart-block">
+      <div class="card">
+        <div class="card-title">&#128663; 出庫記録</div>
+        <div class="form-group">
+          <label>車両</label>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+            <button type="button" class="cs-vtype-btn" id="odo-depart-vf"
+              onclick="odoDepartSelectVehicle('vellfire')">&#128656; ヴェルファイア</button>
+            <button type="button" class="cs-vtype-btn" id="odo-depart-tanto"
+              onclick="odoDepartSelectVehicle('tanto')">&#128663; タント</button>
+            <button type="button" class="cs-vtype-btn" id="odo-depart-every"
+              onclick="odoDepartSelectVehicle('every')">&#128665; エブリィワゴン</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>出庫時刻</label>
+          <input type="time" id="odo-depart-time" style="font-size:22px;font-weight:700;padding:12px;">
+        </div>
+        <div class="form-group">
+          <label>メーター（km）</label>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input type="number" id="odo-depart-km" placeholder="例：99197" min="0"
+              style="flex:1;font-size:22px;font-weight:700;padding:12px;">
+            <button type="button" onclick="startOcr('depart')"
+              style="flex-shrink:0;padding:12px 14px;font-size:22px;border:1.5px solid var(--border);
+                     border-radius:8px;background:white;cursor:pointer;" title="写真で読み取る">
+              &#128247;
+            </button>
+          </div>
+          <div id="odo-depart-preview" style="display:none;margin-top:8px;"></div>
+        </div>
+        <div class="form-group">
+          <label>担当スタッフ</label>
+          <select id="odo-depart-staff">
+            <option value="">（選択）</option>
+            <option value="熊木志津乃">熊木志津乃</option>
+            <option value="井上美季子">井上美季子</option>
+            <option value="熊木伸一">熊木伸一</option>
+          </select>
+        </div>
+        <button class="btn btn-primary" onclick="saveDepart()" style="width:100%;font-size:16px;padding:14px;">
+          &#128663; 出庫を記録する
+        </button>
+      </div>
+    </div>
+
+    <!-- 入庫フォーム -->
+    <div id="odo-arrive-block" style="display:none;">
+      <div class="card">
+        <div class="card-title">&#127968; 入庫記録</div>
+        <div class="form-group">
+          <label>車両</label>
+          <div id="odo-arrive-vehicle-btns" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"></div>
+        </div>
+        <div class="form-group">
+          <label>入庫時刻</label>
+          <input type="time" id="odo-arrive-time" style="font-size:22px;font-weight:700;padding:12px;">
+        </div>
+        <div class="form-group">
+          <label>メーター（km）</label>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input type="number" id="odo-arrive-km" placeholder="例：99242" min="0"
+              style="flex:1;font-size:22px;font-weight:700;padding:12px;">
+            <button type="button" onclick="startOcr('arrive')"
+              style="flex-shrink:0;padding:12px 14px;font-size:22px;border:1.5px solid var(--border);
+                     border-radius:8px;background:white;cursor:pointer;" title="写真で読み取る">
+              &#128247;
+            </button>
+          </div>
+          <div id="odo-arrive-preview" style="display:none;margin-top:8px;"></div>
+        </div>
+        <button class="btn btn-primary" onclick="saveArrive()" style="width:100%;font-size:16px;padding:14px;background:#c62828;">
+          &#127968; 入庫を記録する
+        </button>
+      </div>
+    </div>
+
+    <!-- 過去の記録 -->
+    <div class="card-title" style="margin-top:8px;">&#128337; 過去の出退庫記録</div>
+    <div id="odo-history"></div>
+
+  </div>
+</div>
+
+<div class="tab-panel" id="panel-settings">
+  <div class="content">
+
+    <div class="card">
+      <div class="card-title">&#128664; デフォルト車種（福祉タクシー）</div>
+      <div class="vtype-row">
+        <button class="vtype-btn" id="set-vtype-large" onclick="setDefaultVtype('large')">
+          <span class="icon">&#128656;</span>ヴェルファイア
+        </button>
+        <button class="vtype-btn" id="set-vtype-small" onclick="setDefaultVtype('small')">
+          <span class="icon">&#128663;</span>タント
+        </button>
+        <button class="vtype-btn" id="set-vtype-every" onclick="setDefaultVtype('every')">
+          <span class="icon">&#128665;</span>エブリィワゴン
+        </button>
+      </div>
+      <p style="font-size:12px;color:var(--text-sub);margin-top:10px;">
+        記録開始時のデフォルト車種として使われます
+      </p>
+      <button class="btn btn-primary" onclick="saveSettingsUI()" style="margin-top:14px;margin-bottom:0;">
+        &#128190; 設定を保存
+      </button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">&#128181; 福祉タクシー 料金表</div>
+      <p style="font-size:12px;color:var(--text-sub);margin-bottom:10px;">
+        ワゴン料・介助料は1日2回まで加算
+      </p>
+      <table class="fare-table">
+        <thead>
+          <tr><th>項目</th><th>ヴェルファイア</th><th>タント・エブリィワゴン</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>ワゴン料（片道）</td><td class="amount">¥1,000</td><td class="amount">—</td></tr>
+          <tr><td>介助料（片道）</td><td class="amount">¥1,000</td><td class="amount">¥1,000</td></tr>
+          <tr><td>初乗り運賃（〜10分）</td><td class="amount">¥1,620</td><td class="amount">¥1,360</td></tr>
+          <tr><td>加算（以降5分ごと）</td><td class="amount">+¥810</td><td class="amount">+¥680</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="card-title">&#129761; 付添い 料金表</div>
+      <table class="fare-table">
+        <thead><tr><th>時間</th><th>料金</th></tr></thead>
+        <tbody>
+          <tr><td>30分まで</td><td class="amount">¥2,000</td></tr>
+          <tr><td>30分超過</td><td class="amount">手入力で調整</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="card-title">&#9203; 待機 料金表</div>
+      <table class="fare-table">
+        <thead><tr><th>時間</th><th>料金</th></tr></thead>
+        <tbody>
+          <tr><td>30分まで</td><td class="amount">¥1,500</td></tr>
+          <tr><td>30分超過</td><td class="amount">手入力で調整</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="card-title">&#128190; データエクスポート</div>
+      <p style="font-size:13px;color:var(--text-sub);margin-bottom:12px;">
+        今日の記録をJSONファイルとしてダウンロードします。日報アプリで読み込んで集計できます。
+      </p>
+      <button class="btn btn-primary" onclick="exportTodayRecords()">&#128229; 今日の記録をエクスポート</button>
+      <button class="btn btn-primary" onclick="exportAllRecords()" style="margin-top:8px;background:#546e7a;">&#128229; すべての記録をエクスポート</button>
+    </div>
+
+    <div class="card">
+      <div class="card-title">&#9888;&#65039; データ管理</div>
+      <p style="font-size:13px;color:var(--text-sub);margin-bottom:12px;">
+        記録はこのブラウザのローカルストレージに保存されています。削除すると元に戻せません。
+      </p>
+      <button class="btn btn-danger" onclick="clearAllRecords()">&#128465;&#65039; すべての記録を削除</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- hidden camera input -->
+<input type="file" id="ocrFileInput" accept="image/*" capture="environment"
+  style="display:none;" onchange="onOcrPhoto(event)">
+
+<!-- ══════════════════════════════
+     メーターOCRモーダル
+══════════════════════════════ -->
+<div id="ocrOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);
+  z-index:500;display:none;flex-direction:column;align-items:center;justify-content:center;padding:20px;">
+  <div style="background:white;border-radius:16px;width:100%;max-width:420px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,.4);">
+    <div style="background:#00695c;color:white;padding:14px 18px;font-size:15px;font-weight:800;">
+      📷 メーター読み取り
+    </div>
+    <div style="padding:16px;">
+      <!-- 写真プレビュー -->
+      <div style="text-align:center;margin-bottom:14px;">
+        <img id="ocrPreviewImg" src="" alt="メーター写真"
+          style="max-width:100%;max-height:220px;border-radius:10px;border:2px solid #e0e0e0;">
+      </div>
+      <!-- 状態メッセージ -->
+      <div id="ocrStatus" style="text-align:center;font-size:14px;color:#757575;margin-bottom:12px;">
+        読み取り中...
+      </div>
+      <!-- 認識結果 -->
+      <div id="ocrResultArea" style="display:none;">
+        <label style="font-size:12px;font-weight:700;color:#757575;display:block;margin-bottom:6px;">
+          認識されたメーター値（修正できます）
+        </label>
+        <input type="number" id="ocrResultInput" min="0"
+          style="width:100%;font-size:28px;font-weight:800;color:#00695c;
+                 padding:12px;border:2px solid #00897b;border-radius:10px;text-align:center;">
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;padding:0 16px 16px;">
+      <button onclick="closeOcrModal()" id="ocrCancelBtn"
+        style="flex:1;padding:12px;border:1.5px solid #e0e0e0;border-radius:10px;
+               background:white;font-size:14px;font-weight:700;cursor:pointer;">
+        キャンセル
+      </button>
+      <button onclick="retakePhoto()"
+        style="flex:1;padding:12px;border:1.5px solid #e0e0e0;border-radius:10px;
+               background:#f5f5f5;font-size:14px;font-weight:700;cursor:pointer;">
+        📷 撮り直す
+      </button>
+      <button onclick="applyOcrResult()" id="ocrApplyBtn" disabled
+        style="flex:1;padding:12px;border:none;border-radius:10px;
+               background:#00897b;color:white;font-size:14px;font-weight:700;cursor:pointer;
+               opacity:0.5;">
+        ✅ 使用する
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════
+     下車確認シート（モーダル）
+══════════════════════════════ -->
+<div class="confirm-overlay" id="confirmOverlay">
+  <div class="confirm-sheet">
+    <div class="cs-handle"></div>
+    <div class="cs-title">&#128689;&#65039; 下車確認</div>
+
+    <!-- 乗降サマリー -->
+    <div class="cs-summary" id="cs-summary"></div>
+
+    <!-- 車種選択（タクシーのみ） -->
+    <div class="cs-vtype" id="cs-vtype-section">
+      <label>車種を選択</label>
+      <div class="cs-vtype-row">
+        <button class="cs-vtype-btn" id="cs-vtype-large" onclick="csSelectVtype('large')">
+          <span class="icon">&#128656;</span>ヴェルファイア
+        </button>
+        <button class="cs-vtype-btn" id="cs-vtype-small" onclick="csSelectVtype('small')">
+          <span class="icon">&#128663;</span>タント
+        </button>
+        <button class="cs-vtype-btn" id="cs-vtype-every" onclick="csSelectVtype('every')">
+          <span class="icon">&#128665;</span>エブリィワゴン
+        </button>
+      </div>
+    </div>
+
+    <!-- 料金内訳 -->
+    <div class="cs-breakdown" id="cs-breakdown"></div>
+
+    <!-- 金額（手入力で修正可） -->
+    <div class="cs-fee-row">
+      <label>請求金額（手入力で修正可）</label>
+      <div class="cs-fee-input-wrap">
+        <span class="yen">¥</span>
+        <input type="number" id="cs-feeInput" min="0" step="10"
+               oninput="onFeeManualEdit()" style="border-color:var(--primary);">
+      </div>
+    </div>
+
+    <!-- 有料道路料金（タクシーのみ） -->
+    <div id="cs-toll-row" style="display:none;margin-top:10px;">
+      <label style="font-size:12px;font-weight:700;color:var(--text-sub);margin-bottom:5px;display:block;">🛣️ 有料道路料金（ETCなど）</label>
+      <div class="cs-fee-input-wrap">
+        <span class="yen">¥</span>
+        <input type="number" id="cs-tollFee" min="0" step="10" value="0" placeholder="0">
+      </div>
+    </div>
+
+    <!-- 目的地 / 場所 -->
+    <div class="cs-dest-row" style="margin-top:10px;">
+      <label id="cs-dest-label">目的地（任意）</label>
+      <input type="text" id="cs-destination" placeholder="目的地を入力">
+    </div>
+
+    <div class="cs-confirm-btn" ontouchend="confirmAlight()" onclick="confirmAlight()">&#10003; この区間を記録する</div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════
+     編集モーダル
+══════════════════════════════ -->
+<div class="confirm-overlay" id="editOverlay">
+  <div class="confirm-sheet">
+    <div class="cs-handle"></div>
+    <div class="cs-title">✏️ 記録を編集</div>
+
+    <div style="margin-bottom:12px;">
+      <label style="font-size:12px;font-weight:700;color:var(--text-sub);margin-bottom:5px;display:block;">お客様名</label>
+      <input type="text" id="ed-customer" placeholder="お客様名">
+    </div>
+    <div style="margin-bottom:12px;">
+      <label style="font-size:12px;font-weight:700;color:var(--text-sub);margin-bottom:5px;display:block;">担当スタッフ</label>
+      <select id="ed-staff">
+        <option value="">（選択してください）</option>
+        <option value="熊木志津乃">熊木志津乃</option>
+        <option value="井上美季子">井上美季子</option>
+        <option value="熊木伸一">熊木伸一</option>
+      </select>
+    </div>
+
+    <!-- 場所 / 移動区間（種別により切り替え） -->
+    <div id="ed-route-row" style="margin-bottom:12px;">
+      <label style="font-size:12px;font-weight:700;color:var(--text-sub);margin-bottom:5px;display:block;">移動区間</label>
+      <div class="route-row">
+        <input type="text" id="ed-departure" placeholder="出発地">
+        <span class="route-arrow">→</span>
+        <input type="text" id="ed-destination" placeholder="目的地">
+      </div>
+    </div>
+    <div id="ed-place-row" style="margin-bottom:12px;display:none;">
+      <label style="font-size:12px;font-weight:700;color:var(--text-sub);margin-bottom:5px;display:block;">場所</label>
+      <input type="text" id="ed-place" placeholder="例：自宅、デニーズ">
+    </div>
+
+    <div style="margin-bottom:12px;">
+      <label style="font-size:12px;font-weight:700;color:var(--text-sub);margin-bottom:5px;display:block;">料金（手入力で修正可）</label>
+      <div class="cs-fee-input-wrap">
+        <span class="yen">¥</span>
+        <input type="number" id="ed-fee" min="0" step="10">
+      </div>
+    </div>
+
+    <div style="margin-bottom:16px;">
+      <label style="font-size:12px;font-weight:700;color:var(--text-sub);margin-bottom:5px;display:block;">メモ・備考</label>
+      <textarea id="ed-memo" style="min-height:60px;" placeholder="メモ（任意）"></textarea>
+    </div>
+
+    <button class="cs-confirm-btn" onclick="saveEdit()">✅ 保存する</button>
+    <button onclick="document.getElementById('editOverlay').classList.remove('show')"
+      style="display:block;width:100%;padding:12px;margin-top:8px;background:none;border:1.5px solid var(--border);border-radius:10px;font-size:15px;font-weight:600;cursor:pointer;color:var(--text-sub);">
+      キャンセル
+    </button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════════════════════════════
+//  State
+// ══════════════════════════════════════
+let settings = { defaultVtype: 'large' };
+let records  = [];
+
+let setupServiceType = null;
+let session          = null;
+// session = { customer, staff, memo, startedAt, segments[] }
+let currentRide      = null;
+// currentRide = { serviceType, departure, boardTime:Date }
+
+let pendingAlight    = null;
+// pendingAlight = { serviceType, departure, boardTime, alightTime, duration }
+
+let toastTimer       = null; // ※ init より前で宣言（読み込み時の showToast 呼び出しでTDZエラーを防ぐ）
+let wakeLock         = null; // ※ init より前で宣言（読み込み時の復元→startClock→releaseWakeLock でTDZエラーを防ぐ）
+
+let csVtype          = 'large'; // vehicle type selected in confirm sheet
+let rpVtype          = 'large'; // vehicle type pre-selected in recording phase
+let feeManuallyEdited = false;  // user overrode the calculated fee
+let csPaxMale        = 0;       // male passengers in confirm sheet
+let csPaxFemale      = 0;       // female passengers in confirm sheet
+let setupPaxMale     = 0;       // session-level male passengers
+let setupPaxFemale   = 0;       // session-level female passengers
+let setupDisabilityDiscount = false; // 障害者割引フラグ
+
+let elapsedTimer = null;
+let clockTimer   = null;
+let rpServiceType = 'taxi';
+
+// Manual mode
+let mServiceType = null;
+let mVtype       = 'large';
+
+let odoRecords = []; // [{date, vehicle, vehicleName, staff, departTime, departKm, arriveTime, arriveKm}]
+let odoDepartVehicle = 'vellfire';
+let odoArriveVehicle = 'vellfire';
+// vtype は料金区分のキー（'large' のみ大型料金、それ以外は小型料金）
+const ODO_VEHICLES = [
+  { key: 'vellfire', vtype: 'large', name: 'ヴェルファイア', emoji: '🚐' },
+  { key: 'tanto',    vtype: 'small', name: 'タント',         emoji: '🚗' },
+  { key: 'every',    vtype: 'every', name: 'エブリィワゴン', emoji: '🚙' },
+];
+function vehicleByVtype(vtype) { return ODO_VEHICLES.find(v => v.vtype === vtype); }
+
+// URLに ?reset=1 があれば全データをクリア（initより前に実行）
+if (new URLSearchParams(location.search).get('reset') === '1') {
+  ['doko_settings','doko_records','doko_odo','doko_active'].forEach(k => localStorage.removeItem(k));
+  location.replace(location.pathname);
+} else {
+// ══════════════════════════════════════
+//  Init
+// ══════════════════════════════════════
+function init() {
+  loadData();
+  buildTimeSelects();
+  mSetDefaultTime();
+  renderSettingsUI();
+  renderList();
+  renderOdoTab();
+  restoreActiveSession();
+}
+// スクリプト全体が評価され、すべての変数・関数が初期化された後に init を実行する。
+// （読み込み時の復元処理が、後方で let 宣言された変数を参照して TDZ エラーになるのを防ぐ）
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init);
+} else {
+  init();
+}
+}
+
+function loadData() {
+  try {
+    const s = localStorage.getItem('doko_settings');
+    if (s) settings = Object.assign({ defaultVtype: 'large' }, JSON.parse(s));
+    const r = localStorage.getItem('doko_records');
+    if (r) records = JSON.parse(r);
+    const o = localStorage.getItem('doko_odo');
+    if (o) odoRecords = JSON.parse(o);
+  } catch(e) {}
+}
+function persistSettings() { localStorage.setItem('doko_settings', JSON.stringify(settings)); }
+function persistRecords()  { localStorage.setItem('doko_records',  JSON.stringify(records));  }
+function persistOdo()      { localStorage.setItem('doko_odo',      JSON.stringify(odoRecords)); }
+
+// ══════════════════════════════════════
+//  スプレッドシート送信（運転日報）
+// ══════════════════════════════════════
+const SHEET_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycby1MFCyXGDi2KEYRsORXj1EBAwqOJXIm-lKpzlD4QVYM6xxCgjd6zu9eCPZgdsEy70d/exec';
+
+// 運転日報の車両欄は、記録で実際に選んだ車両（福祉タクシー区間の車種）を優先する。
+// 出退庫の時刻・メーターはその車両の当日分。タクシー区間がない記録は従来どおり当日最初の出退庫記録。
+function sheetVehicleInfo(date, segments) {
+  const names = [...new Set((segments || [])
+    .filter(s => s.serviceType === 'taxi')
+    .map(s => vehicleByVtype(s.vtype)?.name)
+    .filter(Boolean))];
+  const first = vehicleByVtype((segments || []).find(s => s.serviceType === 'taxi')?.vtype);
+  const odo = first ? odoGetRec(date, first.key) : odoRecords.find(r => r.date === date);
+  return {
+    vehicle:    names.length ? names.join('・') : (odo ? (odo.vehicleName || '') : ''),
+    departTime: odo ? (odo.departTime || '') : '',
+    departKm:   odo ? (odo.departKm   || '') : '',
+    arriveTime: odo ? (odo.arriveTime  || '') : '',
+    arriveKm:   odo ? (odo.arriveKm    || '') : '',
+    travelKm:   (odo && odo.arriveKm != null && odo.departKm != null)
+                  ? odo.arriveKm - odo.departKm : '',
+  };
+}
+
+function sendToSheet(data) {
+  const url = SHEET_WEBHOOK_URL + '?data=' + encodeURIComponent(JSON.stringify(data));
+  const img = new Image();
+  img.src = url;
+}
+
+function persistActiveSession() {
+  if (!session) { clearActiveSession(); return; }
+  const state = {
+    session,
+    currentRide: currentRide ? {
+      ...currentRide,
+      boardTime: currentRide.boardTime instanceof Date ? currentRide.boardTime.toISOString() : currentRide.boardTime,
+    } : null,
+    pendingAlight: pendingAlight ? {
+      ...pendingAlight,
+      boardTime:  pendingAlight.boardTime  instanceof Date ? pendingAlight.boardTime.toISOString()  : pendingAlight.boardTime,
+      alightTime: pendingAlight.alightTime instanceof Date ? pendingAlight.alightTime.toISOString() : pendingAlight.alightTime,
+    } : null,
+    rpServiceType, rpVtype, setupServiceType,
+    setupPaxMale, setupPaxFemale, setupDisabilityDiscount,
+    csPaxMale, csPaxFemale, csVtype, feeManuallyEdited,
+    phase: pendingAlight ? 'confirm' : currentRide ? 'riding' : 'idle',
+  };
+  try { localStorage.setItem('doko_active', JSON.stringify(state)); } catch(e) {}
+}
+
+function clearActiveSession() {
+  localStorage.removeItem('doko_active');
+}
+
+function restoreActiveSession() {
+  let state;
+  try {
+    const raw = localStorage.getItem('doko_active');
+    if (!raw) return false;
+    state = JSON.parse(raw);
+  } catch(e) { return false; }
+  if (!state || !state.session) return false;
+
+  try {
+  // 壊れた／旧バージョン形式の入力中データ対策：segments が配列でなければ空配列に補正
+  if (!Array.isArray(state.session.segments)) state.session.segments = [];
+
+  // 変数を復元
+  session              = state.session;
+  rpServiceType        = state.rpServiceType  || 'taxi';
+  rpVtype              = state.rpVtype        || 'large';
+  setupServiceType     = state.setupServiceType;
+  setupPaxMale         = state.setupPaxMale   || 0;
+  setupPaxFemale       = state.setupPaxFemale || 0;
+  setupDisabilityDiscount = state.setupDisabilityDiscount || false;
+  csPaxMale            = state.csPaxMale   || 0;
+  csPaxFemale          = state.csPaxFemale || 0;
+  csVtype              = state.csVtype     || 'large';
+  feeManuallyEdited    = state.feeManuallyEdited || false;
+
+  if (state.currentRide) {
+    currentRide = { ...state.currentRide, boardTime: new Date(state.currentRide.boardTime) };
+  }
+  if (state.pendingAlight) {
+    pendingAlight = {
+      ...state.pendingAlight,
+      boardTime:  new Date(state.pendingAlight.boardTime),
+      alightTime: new Date(state.pendingAlight.alightTime),
+    };
+  }
+
+  // UI復元
+  document.getElementById('phase-setup').style.display     = 'none';
+  document.getElementById('phase-recording').style.display = 'block';
+  document.getElementById('rp-customer').textContent = session.customer + ' 様';
+  document.getElementById('rp-staff').textContent    = session.staff ? '担当：' + session.staff : '';
+  rpSelectStype(rpServiceType);
+  rpUpdateTotalFee();
+  renderSegments();
+  if (session.segments.length > 0) document.getElementById('btn-complete').disabled = false;
+  startClock();
+
+  if (state.phase === 'riding' && currentRide) {
+    document.getElementById('rp-boardInfo').textContent =
+      (rpServiceType === 'taiki' ? '開始' : rpServiceType === 'kyuen' ? '開始' : '乗車') +
+      ': ' + pad(currentRide.boardTime.getHours()) + ':' + pad(currentRide.boardTime.getMinutes());
+    showRidingState();
+    if (elapsedTimer) clearInterval(elapsedTimer);
+    elapsedTimer = setInterval(updateElapsed, 1000);
+    updateElapsed();
+  } else if (state.phase === 'confirm' && pendingAlight) {
+    showIdleState();
+    openConfirmSheet();
+  } else {
+    showIdleState();
+  }
+
+  showToast('⚠️ 前回の記録を復元しました');
+  return true;
+  } catch (e) {
+    console.error('restoreActiveSession failed:', e);
+    // 復元できない壊れた入力中データは破棄し、まっさらな入力画面に戻す（自己修復）
+    clearActiveSession();
+    session = null; currentRide = null; pendingAlight = null;
+    const ps = document.getElementById('phase-setup');
+    const pr = document.getElementById('phase-recording');
+    if (ps) ps.style.display = 'block';
+    if (pr) pr.style.display = 'none';
+    return false;
+  }
+}
+
+// ══════════════════════════════════════
+//  出退庫
+// ══════════════════════════════════════
+function todayStr() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+function nowTimeStr() {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+}
+
+function odoGetRec(today, vehicleKey) {
+  return odoRecords.find(r => r.date === today &&
+    (r.vehicle === vehicleKey || (!r.vehicle && vehicleKey === 'vellfire')));
+}
+
+function odoDepartSelectVehicle(v) {
+  odoDepartVehicle = v;
+  const idMap = { vf: 'vellfire', tanto: 'tanto', every: 'every' };
+  Object.keys(idMap).forEach(id => {
+    const key = idMap[id];
+    const btn = document.getElementById('odo-depart-' + id);
+    if (btn) btn.className = 'cs-vtype-btn' + (v === key ? ' sel' : '');
+  });
+}
+
+function odoArriveSelectVehicle(v) {
+  odoArriveVehicle = v;
+  document.querySelectorAll('#odo-arrive-vehicle-btns .cs-vtype-btn').forEach(b => {
+    b.className = 'cs-vtype-btn' + (b.dataset.vehicle === v ? ' sel' : '');
+  });
+}
+
+function renderOdoTab() {
+  const today = todayStr();
+  const recs  = {};
+  ODO_VEHICLES.forEach(v => { recs[v.key] = odoGetRec(today, v.key); });
+
+  // ── 本日の状態 ──
+  const statusEl = document.getElementById('odo-today-status');
+  statusEl.innerHTML = ODO_VEHICLES.map(v => {
+    const r = recs[v.key];
+    if (!r) {
+      return `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #f0f0f0;">
+        <span style="font-size:18px;">${v.emoji}</span>
+        <span style="font-weight:700;font-size:14px;">${v.name}</span>
+        <span style="color:var(--text-sub);font-size:12px;">未出庫</span></div>`;
+    } else if (!r.arriveTime) {
+      return `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #f0f0f0;flex-wrap:wrap;">
+        <span style="font-size:18px;">${v.emoji}</span>
+        <span style="font-weight:700;font-size:14px;">${v.name}</span>
+        <span style="color:#2e7d32;font-weight:700;font-size:13px;">出庫中 ${r.departTime}</span>
+        <span style="color:var(--text-sub);font-size:12px;">${r.departKm.toLocaleString()} km〜</span>
+        ${r.staff ? `<span style="font-size:12px;color:var(--text-sub);">${r.staff}</span>` : ''}
+      </div>`;
+    } else {
+      const km = r.arriveKm - r.departKm;
+      return `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #f0f0f0;flex-wrap:wrap;">
+        <span style="font-size:18px;">${v.emoji}</span>
+        <span style="font-weight:700;font-size:14px;">${v.name}</span>
+        <span style="color:#555;font-size:12px;">${r.departTime}→${r.arriveTime}</span>
+        <span style="background:var(--primary-light);color:var(--primary-dark);border-radius:6px;
+          padding:2px 8px;font-size:13px;font-weight:800;">${km.toLocaleString()} km</span>
+        ${r.staff ? `<span style="font-size:12px;color:var(--text-sub);">${r.staff}</span>` : ''}
+      </div>`;
+    }
+  }).join('');
+
+  // ── 出庫フォーム ──
+  const needsDepart = ODO_VEHICLES.some(v => !recs[v.key]);
+  const departBlock = document.getElementById('odo-depart-block');
+  departBlock.style.display = needsDepart ? 'block' : 'none';
+  if (needsDepart) {
+    // 既に出庫済の車両ボタンを無効化
+    const vfBtn    = document.getElementById('odo-depart-vf');
+    const tantoBtn = document.getElementById('odo-depart-tanto');
+    const everyBtn = document.getElementById('odo-depart-every');
+    if (vfBtn)    { vfBtn.disabled    = !!recs.vellfire; vfBtn.style.opacity    = recs.vellfire ? '0.35' : '1'; }
+    if (tantoBtn) { tantoBtn.disabled = !!recs.tanto;    tantoBtn.style.opacity = recs.tanto    ? '0.35' : '1'; }
+    if (everyBtn) { everyBtn.disabled = !!recs.every;    everyBtn.style.opacity = recs.every    ? '0.35' : '1'; }
+    // デフォルト：未出庫の最初の車両
+    const first = ODO_VEHICLES.find(v => !recs[v.key]);
+    if (first) odoDepartVehicle = first.key;
+    odoDepartSelectVehicle(odoDepartVehicle);
+    document.getElementById('odo-depart-time').value = nowTimeStr();
+    document.getElementById('odo-depart-km').value   = '';
+    document.getElementById('odo-depart-staff').value = '';
+  }
+
+  // ── 入庫フォーム ──
+  const outVehicles = ODO_VEHICLES.filter(v => recs[v.key] && !recs[v.key].arriveTime);
+  const arriveBlock = document.getElementById('odo-arrive-block');
+  arriveBlock.style.display = outVehicles.length > 0 ? 'block' : 'none';
+  if (outVehicles.length > 0) {
+    const btnContainer = document.getElementById('odo-arrive-vehicle-btns');
+    btnContainer.innerHTML = outVehicles.map(v =>
+      `<button type="button" class="cs-vtype-btn" data-vehicle="${v.key}"
+        onclick="odoArriveSelectVehicle('${v.key}')">${v.emoji} ${v.name}</button>`
+    ).join('');
+    odoArriveVehicle = outVehicles[0].key;
+    odoArriveSelectVehicle(odoArriveVehicle);
+    document.getElementById('odo-arrive-time').value = nowTimeStr();
+    document.getElementById('odo-arrive-km').value   = '';
+  }
+
+  // ── 履歴 ──
+  const histEl = document.getElementById('odo-history');
+  const past = [...odoRecords].sort((a,b) => b.date.localeCompare(a.date) || (a.vehicle||'').localeCompare(b.vehicle||'')).slice(0, 40);
+  if (past.length === 0) {
+    histEl.innerHTML = `<p style="color:var(--text-sub);font-size:13px;padding:8px 0;">記録はありません</p>`;
+    return;
+  }
+  histEl.innerHTML = past.map(r => {
+    const km = (r.arriveKm != null && r.departKm != null) ? r.arriveKm - r.departKm : null;
+    const d   = new Date(r.date + 'T00:00:00');
+    const dow = '日月火水木金土'[d.getDay()];
+    const dateLabel = `${d.getMonth()+1}/${d.getDate()}（${dow}）`;
+    const vInfo = ODO_VEHICLES.find(v => v.key === (r.vehicle || 'vellfire'));
+    const vLabel = vInfo ? vInfo.emoji + ' ' + vInfo.name : r.vehicleName || '';
+    return `<div style="display:flex;justify-content:space-between;align-items:center;
+      padding:11px 14px;background:white;border-radius:10px;margin-bottom:8px;
+      box-shadow:var(--shadow);font-size:13px;">
+      <div>
+        <div style="font-weight:700;">${dateLabel}　${vLabel}</div>
+        <div style="color:var(--text-sub);margin-top:2px;">
+          ${r.staff ? r.staff + '　' : ''}🚗 ${r.departTime||'—'}（${r.departKm!=null?r.departKm.toLocaleString():'—'} km）
+          &#127968; ${r.arriveTime||'未帰庫'}（${r.arriveKm!=null?r.arriveKm.toLocaleString():'—'} km）
+        </div>
+      </div>
+      <div style="font-size:18px;font-weight:800;color:var(--primary-dark);white-space:nowrap;margin-left:12px;">
+        ${km !== null ? km.toLocaleString() + ' km' : '—'}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function saveDepart() {
+  const time  = document.getElementById('odo-depart-time').value;
+  const km    = parseInt(document.getElementById('odo-depart-km').value);
+  const staff = document.getElementById('odo-depart-staff').value;
+  if (!time)              { showToast('出庫時刻を入力してください'); return; }
+  if (isNaN(km) || km < 0) { showToast('メーターの数値を入力してください'); return; }
+  const today = todayStr();
+  const vInfo = ODO_VEHICLES.find(v => v.key === odoDepartVehicle);
+  // 同じ車両の今日のレコードを上書き
+  odoRecords = odoRecords.filter(r => !(r.date === today &&
+    (r.vehicle === odoDepartVehicle || (!r.vehicle && odoDepartVehicle === 'vellfire'))));
+  odoRecords.unshift({
+    date: today, vehicle: odoDepartVehicle, vehicleName: vInfo ? vInfo.name : '',
+    staff, departTime: time, departKm: km, arriveTime: null, arriveKm: null
+  });
+  persistOdo();
+  renderOdoTab();
+  showToast(`✅ ${vInfo ? vInfo.name : ''} 出庫を記録しました`);
+}
+
+function saveArrive() {
+  const time = document.getElementById('odo-arrive-time').value;
+  const km   = parseInt(document.getElementById('odo-arrive-km').value);
+  if (!time)               { showToast('入庫時刻を入力してください'); return; }
+  if (isNaN(km) || km < 0) { showToast('メーターの数値を入力してください'); return; }
+  const today = todayStr();
+  const rec = odoGetRec(today, odoArriveVehicle);
+  if (!rec)           { showToast('出庫が記録されていません'); return; }
+  if (km < rec.departKm) { showToast('入庫メーターが出庫より小さい値です'); return; }
+  rec.arriveTime = time;
+  rec.arriveKm   = km;
+  persistOdo();
+  renderOdoTab();
+  const vInfo = ODO_VEHICLES.find(v => v.key === odoArriveVehicle);
+
+  // スプレッドシートにODO記録を送信
+  sendToSheet({
+    type:       'odo',
+    date:       today,
+    savedAt:    new Date().toISOString(),
+    vehicle:    vInfo ? vInfo.name : odoArriveVehicle,
+    staff:      rec.staff       || '',
+    departTime: rec.departTime  || '',
+    departKm:   rec.departKm    || '',
+    arriveTime: time,
+    arriveKm:   km,
+    travelKm:   km - rec.departKm,
+    customer:   '', serviceType: '', departure: '', destination: '',
+    paxMale: '', paxFemale: '', disabilityDiscount: '', duration: '', fee: '', memo: '',
+  });
+
+  showToast(`✅ ${vInfo ? vInfo.name : ''} 入庫を記録（${km - rec.departKm} km走行）`);
+}
+
+// ══════════════════════════════════════
+//  メーターOCR
+// ══════════════════════════════════════
+let ocrTarget = null; // 'depart' | 'arrive'
+
+function startOcr(target) {
+  ocrTarget = target;
+  document.getElementById('ocrFileInput').value = '';
+  document.getElementById('ocrFileInput').click();
+}
+
+function retakePhoto() {
+  document.getElementById('ocrFileInput').value = '';
+  document.getElementById('ocrFileInput').click();
+}
+
+function onOcrPhoto(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  // モーダルを表示
+  const overlay = document.getElementById('ocrOverlay');
+  overlay.style.display = 'flex';
+  document.getElementById('ocrStatus').textContent = '読み取り中... しばらくお待ちください';
+  document.getElementById('ocrResultArea').style.display = 'none';
+  document.getElementById('ocrApplyBtn').disabled = true;
+  document.getElementById('ocrApplyBtn').style.opacity = '0.5';
+
+  // 写真をプレビュー表示
+  const reader = new FileReader();
+  reader.onload = e => {
+    document.getElementById('ocrPreviewImg').src = e.target.result;
+    runOcr(e.target.result);
+  };
+  reader.readAsDataURL(file);
+}
+
+function runOcr(dataUrl) {
+  // Tesseract.js を CDN から遅延ロード
+  if (typeof Tesseract === 'undefined') {
+    const script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+    script.onload = () => doOcr(dataUrl);
+    script.onerror = () => {
+      document.getElementById('ocrStatus').textContent =
+        '⚠️ オフライン環境では使用できません。手入力してください。';
+      showOcrManualFallback();
+    };
+    document.head.appendChild(script);
+  } else {
+    doOcr(dataUrl);
+  }
+}
+
+async function doOcr(dataUrl) {
+  try {
+    const worker = await Tesseract.createWorker('eng');
+    await worker.setParameters({
+      tessedit_char_whitelist: '0123456789',
+      tessedit_pageseg_mode: '7', // 単一行として処理
+    });
+    const { data: { text } } = await worker.recognize(dataUrl);
+    await worker.terminate();
+
+    // 数字だけ抽出（スペース・改行除去）
+    const digits = text.replace(/\D/g, '');
+    const num = parseInt(digits, 10);
+
+    if (!isNaN(num) && num > 0) {
+      document.getElementById('ocrStatus').textContent = '✅ 読み取り完了。数値を確認してください。';
+      document.getElementById('ocrResultInput').value = num;
+      document.getElementById('ocrResultArea').style.display = 'block';
+      document.getElementById('ocrApplyBtn').disabled = false;
+      document.getElementById('ocrApplyBtn').style.opacity = '1';
+    } else {
+      document.getElementById('ocrStatus').textContent =
+        '⚠️ 数字を認識できませんでした。撮り直すか手入力してください。';
+      showOcrManualFallback();
+    }
+  } catch(e) {
+    document.getElementById('ocrStatus').textContent =
+      '⚠️ 読み取りに失敗しました。撮り直すか手入力してください。';
+    showOcrManualFallback();
+  }
+}
+
+function showOcrManualFallback() {
+  document.getElementById('ocrResultInput').value = '';
+  document.getElementById('ocrResultArea').style.display = 'block';
+  document.getElementById('ocrApplyBtn').disabled = false;
+  document.getElementById('ocrApplyBtn').style.opacity = '1';
+}
+
+function applyOcrResult() {
+  const val = document.getElementById('ocrResultInput').value;
+  if (!val) { showToast('数値を入力してください'); return; }
+  const inputId = ocrTarget === 'depart' ? 'odo-depart-km' : 'odo-arrive-km';
+  document.getElementById(inputId).value = val;
+  closeOcrModal();
+  showToast(`✅ メーター値を入力しました：${parseInt(val).toLocaleString()} km`);
+}
+
+function closeOcrModal() {
+  document.getElementById('ocrOverlay').style.display = 'none';
+  document.getElementById('ocrPreviewImg').src = '';
+  ocrTarget = null;
+}
+
+// ══════════════════════════════════════
+//  Fare Calculation
+// ══════════════════════════════════════
+
+/**
+ * タクシー料金計算
+ * @param {number} minutes - 乗車時間（分）
+ * @param {'large'|'small'} vtype - 車種
+ * @param {boolean} addExtras - 介助料・ワゴン料を加算するか（初回・最終回）
+ * @returns {{ fee:number, breakdown:string[], farePart:number, extrasPart:number }}
+ */
+function calcTaxiFee(minutes, vtype, addExtras) {
+  const isLarge  = vtype === 'large';
+  const baseFare = isLarge ? 1620 : 1360;
+  const addUnit  = isLarge ? 810  : 680;
+  const lines    = [];
+
+  // 運賃
+  let fare = baseFare;
+  lines.push(`初乗り運賃（〜10分）¥${baseFare.toLocaleString()}`);
+  if (minutes > 10) {
+    const extra = Math.ceil((minutes - 10) / 5);
+    const add   = extra * addUnit;
+    fare += add;
+    lines.push(`加算 ${extra}回 × ¥${addUnit.toLocaleString()}（5分ごと）= ¥${add.toLocaleString()}`);
+  }
+
+  let extras = 0;
+  if (addExtras) {
+    extras += 1000;
+    lines.push('介助料 ¥1,000');
+    if (isLarge) {
+      extras += 1000;
+      lines.push('ワゴン料 ¥1,000');
+    }
+  } else {
+    lines.push('（介助料・ワゴン料は最終乗車時に加算）');
+  }
+
+  return { fee: fare + extras, farePart: fare, extrasPart: extras, breakdown: lines };
+}
+
+/**
+ * セッション内でこのタクシー区間が最初かを返す
+ */
+function isFirstTaxiInSession() {
+  if (!session) return true;
+  return session.segments.filter(s => s.serviceType === 'taxi').length === 0;
+}
+
+/**
+ * 付添い料金計算（30分ごとに¥2,000加算）
+ */
+function calcKyuenFee(minutes) {
+  const unit = 2000;
+  const blocks = Math.ceil(minutes / 30);
+  const fee = blocks * unit;
+  const lines = [`基本料金 ¥${unit.toLocaleString()} / 30分`];
+  if (blocks > 1) lines.push(`${minutes}分 → ${blocks}ブロック × ¥${unit.toLocaleString()} = ¥${fee.toLocaleString()}`);
+  else lines.push(`${minutes}分（30分以内）`);
+  return { fee, breakdown: lines };
+}
+
+/**
+ * 待機料金計算（30分ごとに¥1,500加算）
+ */
+function calcTaikiFee(minutes) {
+  const unit = 1500;
+  const blocks = Math.ceil(minutes / 30);
+  const fee = blocks * unit;
+  const lines = [`基本料金 ¥${unit.toLocaleString()} / 30分`];
+  if (blocks > 1) lines.push(`${minutes}分 → ${blocks}ブロック × ¥${unit.toLocaleString()} = ¥${fee.toLocaleString()}`);
+  else lines.push(`${minutes}分（30分以内）`);
+  return { fee, breakdown: lines };
+}
+
+/**
+ * 付添い・待機は「区間ごと」ではなく「合計時間」で料金を計算する。
+ * 各区間の料金は、その区間が合計料金に追加した分（増分）として配分する。
+ *   例) 付添い 20分(Aスーパー) + 10分(B薬局) → 合計30分=¥2,000
+ *       A=¥2,000（最初の30分ブロック）, B=¥0（同じブロック内なので追加なし）
+ * これにより記録中の合計表示・各区間表示・保存後の請求額がすべて一致する。
+ */
+function applyTimeBasedFees() {
+  if (!session || !Array.isArray(session.segments)) return;
+  ['kyuen', 'taiki'].forEach(type => {
+    const calc = type === 'kyuen' ? calcKyuenFee : calcTaikiFee;
+    let cumMin = 0, prevFee = 0;
+    session.segments.forEach(s => {
+      if (s.serviceType !== type) return;
+      cumMin += (s.duration || 0);
+      const cumFee = calc(cumMin).fee;
+      s.fee = cumFee - prevFee;
+      prevFee = cumFee;
+    });
+  });
+}
+
+// ══════════════════════════════════════
+//  Tab
+// ══════════════════════════════════════
+function switchTab(tab) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + tab).classList.add('active');
+  document.getElementById('tab-' + tab).classList.add('active');
+  if (tab === 'list') renderList();
+  if (tab === 'odo')  renderOdoTab();
+}
+
+// ══════════════════════════════════════
+//  Setup phase
+// ══════════════════════════════════════
+function selectService(type) {
+  setupServiceType = type;
+  document.getElementById('btn-taxi').className  = 'stype-btn' + (type === 'taxi'  ? ' sel-taxi'  : '');
+  document.getElementById('btn-kyuen').className = 'stype-btn' + (type === 'kyuen' ? ' sel-kyuen' : '');
+  document.getElementById('btn-taiki').className = 'stype-btn' + (type === 'taiki' ? ' sel-taiki' : '');
+}
+
+function startSession() {
+  if (!setupServiceType) { showToast('サービス種別を選択してください'); return; }
+  const customer = document.getElementById('customerName').value.trim();
+  if (!customer) { showToast('お客様名を入力してください'); document.getElementById('customerName').focus(); return; }
+
+  session = {
+    customer,
+    staff:              document.getElementById('staffName').value.trim(),
+    memo:               document.getElementById('setupMemo').value.trim(),
+    startedAt:          new Date().toISOString(),
+    paxMale:            setupPaxMale,
+    paxFemale:          setupPaxFemale,
+    disabilityDiscount: setupDisabilityDiscount,
+    segments:           [],
+  };
+  rpServiceType = setupServiceType;
+
+  document.getElementById('rp-customer').textContent = customer + ' 様';
+  document.getElementById('rp-staff').textContent    = session.staff ? '担当：' + session.staff : '';
+  document.getElementById('ls-customer').textContent = customer + ' 様';
+  rpUpdateTotalFee();
+  rpSelectStype(rpServiceType);
+
+  document.getElementById('phase-setup').style.display     = 'none';
+  document.getElementById('phase-recording').style.display = 'block';
+  startClock();
+  showIdleState();
+  persistActiveSession();
+}
+
+// ══════════════════════════════════════
+//  Recording phase
+// ══════════════════════════════════════
+function rpSelectStype(type) {
+  rpServiceType = type;
+  document.getElementById('rp-btn-taxi').className  = 'rp-stype-btn' + (type === 'taxi'  ? ' sel-taxi'  : '');
+  document.getElementById('rp-btn-kyuen').className = 'rp-stype-btn' + (type === 'kyuen' ? ' sel-kyuen' : '');
+  document.getElementById('rp-btn-taiki').className = 'rp-stype-btn' + (type === 'taiki' ? ' sel-taiki' : '');
+
+  const isTaxi = type === 'taxi';
+  // 出発地（タクシー）↔ 場所（救援・待機）切り替え
+  document.getElementById('rp-departure').closest('.dep-row').style.display = isTaxi ? '' : 'none';
+  document.getElementById('rp-place-row').style.display = isTaxi ? 'none' : '';
+  // 車種選択行（タクシー時のみ）
+  document.getElementById('rp-vtype-row').style.display = isTaxi ? 'block' : 'none';
+  if (isTaxi) rpUpdateVtypeUI();
+
+  // ボタンラベル
+  if (type === 'taiki') {
+    document.getElementById('btn-board').textContent = '⏳ 待機開始';
+    document.querySelector('.btn-alight').textContent = '✅ 待機終了';
+  } else if (type === 'kyuen') {
+    document.getElementById('btn-board').textContent = '🦮 開始する';
+    document.querySelector('.btn-alight').textContent = '✅ 終了する';
+  } else {
+    document.getElementById('btn-board').textContent = '🚗 乗車する';
+    document.querySelector('.btn-alight').textContent = '🚪 下車する';
+  }
+}
+
+// wakeLock は上部（pendingAlight 付近）で宣言済み
+let noSleepVideo = null;
+
+function setWakeLockStatus(active) {
+  const el = document.getElementById('wakelock-status');
+  if (!el) return;
+  el.textContent = active ? '🔆 画面スリープ防止中' : '';
+  el.style.color = '#a5d6a7';
+}
+
+function enableNoSleep() {
+  if (!noSleepVideo) {
+    noSleepVideo = document.createElement('video');
+    noSleepVideo.setAttribute('playsinline', '');
+    noSleepVideo.setAttribute('muted', '');
+    noSleepVideo.loop = true;
+    // 最小限の空白MP4（スリープ防止用）
+    noSleepVideo.src = 'data:video/mp4;base64,AAAAIGZ0eXBpc29tAAACAGlzb21pc28ybXA0MQAAAAhmcmVlAAAC721kYXQAAAKuBgX//6rcRem95tlIt5Ys2CDZI+7veDI2NCAtIGNvcmUgMTQyIHIyNDc5IG1hYzUxNDAtIDIuMTMuMyAtIEguMjY0L01QRUctNCBBVkMgY29kZWMgLSBDb3B5bGVmdCAyMDAzLTIwMTQgLSBodHRwOi8vd3d3LnZpZGVvbGFuLm9yZy94MjY0Lmh0bWwgLSBvcHRpb25zOiBjYWJhYz0xIHJlZj0zIGRlYmxvY2s9MTowOjAgYW5hbHlzZT0weDM6MHgxMTMgbWU9aGV4IHN1Ym1lPTcgcHN5PTEgcHN5X3JkPTEuMDA6MC4wMCBtaXhlZF9yZWY9MSBtZV9yYW5nZT0xNiBjaHJvbWFfbWU9MSB0cmVsbGlzPTEgOHg4ZGN0PTEgY3FtPTAgZGVhZHpvbmU9MjEsMTEgZmFzdF9wc2tpcD0xIGNocm9tYV9xcF9vZmZzZXQ9LTIgdGhyZWFkcz02IGxvb2thaGVhZF90aHJlYWRzPTEgc2xpY2VkX3RocmVhZHM9MCBucj0wIGRlY2ltYXRlPTEgaW50ZXJsYWNlZD0wIGJsdXJheV9jb21wYXQ9MCBjb25zdHJhaW5lZF9pbnRyYT0wIGJmcmFtZXM9MyBiX3B5cmFtaWQ9MiByZWZzPTMgYl9iaWFzPTAgZGlyZWN0PTEgd2VpZ2h0Yj0xIG9wZW5fZ29wPTAgd2VpZ2h0cD0yIGtleWludD0yNTAga2V5aW50X21pbj0yNSBzY2VuZWN1dD00MCBpbnRyYV9yZWZyZXNoPTAgcmNfbG9va2FoZWFkPTQwIHJjPWNyZiBtYnRyZWU9MSBjcmY9MjMuMCBxY29tcD0wLjYwIHFwbWluPTAgcXBtYXg9NjkgcXBzdGVwPTQgaXBfcmF0aW89MS40MCBhcT0xOjEuMDAAgAAAAFZliIQL8mKAAKvMnJycnJycnJycnJycnJycnJycnJycnJycnJycnJycnJycnJycnJycnJycnJycnJycnJycnJycnJycnJycnJycnJycnJycnJycnJycnAAAAAxBmiWsIV/+qZSAAAADAEGaJKwgX/6plgAAAAwAQZomrCBf/qmWAAAADABBmiigoF/+qZYAAAAMAEGaKqCgX/6plgAAAAwAQZosqKBf/qmWAAAADABBmi6ooF/+qZYAAAAMAEGaMKigX/6plgAAAAwAQZoyqKBf/qmWAAAADABBmjSooF/+qZYAAAAMAEGaNqigX/6plgAAAAwAQZo4qKBf/qmWAAAADABBmjqqKBf/qmWAAAADABBmjyooF/+qZYAAAAMAEGaPqigX/6plgAAAAwAQZpAqKBf/qmWAAAADABBmkKooF/+qZYAAAAMAEGaRKigX/6plgAAAAwAQZpGqKBf/qmWAAAADABBmkiqKBf/qmWAAAADABBmkqqKBf/qmWAAAADABBmkyooF/+qZYAAAAMAEGaTqigX/6plgAAAAwAQZpQqKBf/qmWAAAADABBmlKooF/+qZYAAAAMAEGaVKigX/6plg==';
+    noSleepVideo.style.cssText = 'position:fixed;width:1px;height:1px;top:0;left:0;opacity:0.01;pointer-events:none;';
+    document.body.appendChild(noSleepVideo);
+  }
+  noSleepVideo.play().catch(() => {});
+}
+
+function disableNoSleep() {
+  if (noSleepVideo) { noSleepVideo.pause(); }
+}
+
+async function requestWakeLock() {
+  if ('wakeLock' in navigator) {
+    try {
+      wakeLock = await navigator.wakeLock.request('screen');
+      setWakeLockStatus(true);
+      wakeLock.addEventListener('release', () => { wakeLock = null; });
+      return;
+    } catch(e) {}
+  }
+  // iOS PWAフォールバック：動画ループでスリープ防止
+  enableNoSleep();
+  setWakeLockStatus(true);
+}
+
+function releaseWakeLock() {
+  if (wakeLock) { wakeLock.release(); wakeLock = null; }
+  disableNoSleep();
+  const el = document.getElementById('wakelock-status');
+  if (el) el.textContent = '';
+}
+
+// ページが再表示されたときにwakeLockを再取得・タイマーを再起動
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (!session) return;
+  requestWakeLock();
+  // elapsedTimerが止まっていたら再起動
+  if (currentRide && !elapsedTimer) {
+    elapsedTimer = setInterval(updateElapsed, 1000);
+  }
+  // 表示を即時更新（インターバル再開前のズレを補正）
+  if (currentRide) updateElapsed();
+});
+
+function startClock() {
+  stopClock();
+  requestWakeLock();
+  const el   = document.getElementById('clock-display');
+  const lsCl = document.getElementById('ls-clock');
+  const tick = () => {
+    const n = new Date();
+    const t = pad(n.getHours()) + ':' + pad(n.getMinutes()) + ':' + pad(n.getSeconds());
+    el.textContent = t;
+    if (lsCl) lsCl.textContent = t;
+  };
+  tick();
+  clockTimer = setInterval(tick, 1000);
+}
+function stopClock() {
+  if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+  releaseWakeLock();
+}
+
+function syncLsStypeUI() {
+  const type  = rpServiceType;
+  const taxi  = document.getElementById('ls-btn-taxi');
+  const kyuen = document.getElementById('ls-btn-kyuen');
+  const taiki = document.getElementById('ls-btn-taiki');
+  const board = document.getElementById('ls-board-btn');
+  if (taxi)  taxi.className  = 'ls-stype-btn' + (type === 'taxi'  ? ' ls-sel-taxi'  : '');
+  if (kyuen) kyuen.className = 'ls-stype-btn' + (type === 'kyuen' ? ' ls-sel-kyuen' : '');
+  if (taiki) taiki.className = 'ls-stype-btn' + (type === 'taiki' ? ' ls-sel-taiki' : '');
+  if (board) board.textContent = type === 'taxi' ? '🚐 乗車する' : type === 'kyuen' ? '🦮 付添い開始' : '⏳ 待機開始';
+}
+function lsSelectStype(type) {
+  rpSelectStype(type);
+  syncLsStypeUI();
+}
+function showIdleState() {
+  document.getElementById('action-card').className = 'action-card state-idle';
+  document.getElementById('state-idle').style.display   = 'block';
+  document.getElementById('state-riding').style.display = 'none';
+  // 横向きオーバーレイ
+  const lsBtn      = document.getElementById('ls-btn-area');
+  const lsIdle     = document.getElementById('ls-idle-msg');
+  const lsFare     = document.getElementById('ls-fare');
+  const lsFareLbl  = document.getElementById('ls-fare-label');
+  const lsElRow    = document.getElementById('ls-elapsed-row');
+  const lsIdleCtrl = document.getElementById('ls-idle-controls');
+  const lsEl       = document.getElementById('ls-elapsed');
+  if (lsBtn)      lsBtn.style.display      = 'none';
+  if (lsIdle)     lsIdle.className         = '';
+  if (lsFare)     lsFare.style.display     = 'none';
+  if (lsFareLbl)  lsFareLbl.style.display  = 'none';
+  if (lsElRow)    lsElRow.style.display    = 'none';
+  if (lsIdleCtrl) { lsIdleCtrl.style.display = 'flex'; syncLsStypeUI(); }
+  if (lsEl)       lsEl.textContent         = '00:00';
+}
+function showRidingState() {
+  document.getElementById('action-card').className = 'action-card state-riding';
+  document.getElementById('state-idle').style.display   = 'none';
+  document.getElementById('state-riding').style.display = 'block';
+  // 横向きオーバーレイ
+  const lsBtn      = document.getElementById('ls-btn-area');
+  const lsIdle     = document.getElementById('ls-idle-msg');
+  const lsFare     = document.getElementById('ls-fare');
+  const lsFareLbl  = document.getElementById('ls-fare-label');
+  const lsElRow    = document.getElementById('ls-elapsed-row');
+  const lsIdleCtrl = document.getElementById('ls-idle-controls');
+  if (lsBtn)      lsBtn.style.display      = 'flex';
+  if (lsIdle)     lsIdle.className         = '';
+  if (lsFare)     lsFare.style.display     = '';
+  if (lsFareLbl)  lsFareLbl.style.display  = '';
+  if (lsElRow)    lsElRow.style.display    = '';
+  if (lsIdleCtrl) lsIdleCtrl.style.display = 'none';
+}
+
+function doBoardTime() {
+  const now = new Date();
+  const isTaxi = rpServiceType === 'taxi';
+  const place  = isTaxi ? '' : document.getElementById('rp-place').value.trim();
+  currentRide = {
+    serviceType: rpServiceType,
+    departure:   isTaxi ? document.getElementById('rp-departure').value.trim() : '',
+    place,
+    boardTime:   now,
+  };
+  const verb = rpServiceType === 'taiki' ? '開始' : rpServiceType === 'kyuen' ? '開始' : '乗車';
+  const boardStr = verb + ': ' + pad(now.getHours()) + ':' + pad(now.getMinutes());
+  document.getElementById('rp-boardInfo').textContent = boardStr;
+  // 横向きオーバーレイ
+  const lsBoardInfo = document.getElementById('ls-board-info');
+  const lsLabelEl   = document.getElementById('ls-label');
+  const lsAlightBtn = document.getElementById('ls-alight-btn');
+  if (lsBoardInfo) lsBoardInfo.textContent = boardStr;
+  if (lsLabelEl) lsLabelEl.textContent =
+    rpServiceType === 'taxi' ? '🚐 福祉タクシー' : rpServiceType === 'kyuen' ? '🦮 付添い' : '⏳ 待機';
+  if (lsAlightBtn) lsAlightBtn.textContent =
+    rpServiceType === 'taiki' ? '✅ 待機終了' : rpServiceType === 'kyuen' ? '✅ 終了する' : '🚪 下車する';
+  showRidingState();
+  if (elapsedTimer) clearInterval(elapsedTimer);
+  elapsedTimer = setInterval(updateElapsed, 1000);
+  updateElapsed();
+  persistActiveSession();
+}
+
+function updateElapsed() {
+  if (!currentRide) return;
+  const diffSec = Math.floor((Date.now() - currentRide.boardTime) / 1000);
+  const diffMin = Math.max(1, Math.floor(diffSec / 60));
+  if (rpServiceType === 'kyuen' || rpServiceType === 'taiki') {
+    // 付添い・待機は5分刻みで表示
+    const elapsedRawMin = Math.floor(diffSec / 60);
+    const bracket = Math.floor(elapsedRawMin / 5) * 5 + 5;
+    document.getElementById('rp-elapsed').textContent = bracket + '分未満';
+  } else {
+    document.getElementById('rp-elapsed').textContent = pad(Math.floor(diffSec / 60)) + ':' + pad(diffSec % 60);
+  }
+
+  // リアルタイム料金表示
+  const meterFeeEl    = document.getElementById('rp-meter-fee');
+  const meterLabelEl  = document.getElementById('rp-meter-label');
+  if (!meterFeeEl) return;
+  let liveFee = 0;
+  if (rpServiceType === 'taxi') {
+    meterLabelEl.textContent = '現在の料金（目安）';
+    meterFeeEl.style.color   = '#00e676'; // 緑
+    const calcR = calcTaxiFee(diffMin, rpVtype, isFirstTaxiInSession());
+    if (session && session.disabilityDiscount) {
+      liveFee = Math.floor(calcR.farePart * 0.9 / 10) * 10 + calcR.extrasPart;
+    } else {
+      liveFee = calcR.fee;
+    }
+  } else if (rpServiceType === 'kyuen') {
+    meterLabelEl.textContent = '付添い料（目安・累計）';
+    meterFeeEl.style.color   = '#ce93d8'; // 紫
+    const prevMins = session ? session.segments.filter(s => s.serviceType === 'kyuen').reduce((a, s) => a + s.duration, 0) : 0;
+    liveFee = calcKyuenFee(prevMins + diffMin).fee;
+  } else {
+    meterLabelEl.textContent = '待機料（目安・累計）';
+    meterFeeEl.style.color   = '#ffb74d'; // オレンジ
+    const prevMins = session ? session.segments.filter(s => s.serviceType === 'taiki').reduce((a, s) => a + s.duration, 0) : 0;
+    liveFee = calcTaikiFee(prevMins + diffMin).fee;
+  }
+  meterFeeEl.textContent = '¥' + liveFee.toLocaleString();
+
+  // 横向きオーバーレイ更新
+  const lsFare    = document.getElementById('ls-fare');
+  const lsElapsed = document.getElementById('ls-elapsed');
+  const lsLabel   = document.getElementById('ls-fare-label');
+  if (lsFare) lsFare.textContent = '¥' + liveFee.toLocaleString();
+  if (lsElapsed) lsElapsed.textContent = document.getElementById('rp-elapsed').textContent;
+  if (lsLabel) lsLabel.textContent = meterLabelEl.textContent;
+}
+
+function doAlightTime() {
+  if (!currentRide) return;
+  clearInterval(elapsedTimer); elapsedTimer = null;
+
+  const now      = new Date();
+  const duration = Math.max(1, Math.floor((now - currentRide.boardTime) / 60000));
+
+  pendingAlight = {
+    serviceType: currentRide.serviceType,
+    departure:   currentRide.departure,
+    place:       currentRide.place || '',
+    boardTime:   currentRide.boardTime,
+    alightTime:  now,
+    duration,
+  };
+  currentRide = null;
+  openConfirmSheet();
+}
+
+// ══════════════════════════════════════
+//  Confirm Sheet
+// ══════════════════════════════════════
+function openConfirmSheet() {
+  if (!pendingAlight) return;
+  const pa = pendingAlight;
+  const bStr = pad(pa.boardTime.getHours()) + ':' + pad(pa.boardTime.getMinutes());
+  const aStr = pad(pa.alightTime.getHours()) + ':' + pad(pa.alightTime.getMinutes());
+  const h = Math.floor(pa.duration / 60);
+  const m = pa.duration % 60;
+  const dStr = h > 0 ? h + '時間' + (m > 0 ? m + '分' : '') : m + '分';
+  const sLabel = pa.serviceType === 'taxi' ? '福祉タクシー' : pa.serviceType === 'kyuen' ? '付添い' : '待機';
+
+  document.getElementById('cs-summary').innerHTML =
+    `<strong>開始</strong> ${bStr}　<strong>終了</strong> ${aStr}<br>` +
+    `<strong>所要時間</strong> ${dStr}　<strong>種別</strong> ${sLabel}`;
+
+  // 車種選択はタクシーのみ表示
+  const vtypeSec = document.getElementById('cs-vtype-section');
+  const isTaxi = pa.serviceType === 'taxi';
+  if (isTaxi) {
+    vtypeSec.style.display = 'block';
+    csVtype = rpVtype; // 記録画面で選んだ車種を引き継ぐ
+    csSelectVtype(csVtype);
+  } else {
+    vtypeSec.style.display = 'none';
+    updateConfirmBreakdown();
+  }
+
+  // 目的地ラベル切り替え
+  const destRow = document.getElementById('cs-dest-row-wrap');
+  const destLabel = document.getElementById('cs-dest-label');
+  const destInput = document.getElementById('cs-destination');
+  if (isTaxi) {
+    destLabel.textContent = '目的地（任意）';
+    destInput.placeholder = '目的地を入力';
+    destInput.value = '';
+  } else {
+    destLabel.textContent = '場所（任意）';
+    destInput.placeholder = '例：自宅、デニーズ';
+    destInput.value = pa.place || '';
+  }
+
+  // 有料道路・乗車人数の初期化
+  document.getElementById('cs-toll-row').style.display = isTaxi ? 'block' : 'none';
+  document.getElementById('cs-tollFee').value = 0;
+  feeManuallyEdited = false;
+  document.getElementById('confirmOverlay').classList.add('show');
+}
+
+function changePax(field, delta) {
+  if (field === 'paxMale') {
+    setupPaxMale = Math.max(0, setupPaxMale + delta);
+    document.getElementById('paxMaleVal').textContent = setupPaxMale;
+  } else {
+    setupPaxFemale = Math.max(0, setupPaxFemale + delta);
+    document.getElementById('paxFemaleVal').textContent = setupPaxFemale;
+  }
+}
+
+function rpSelectVtype(vtype) {
+  rpVtype = vtype;
+  rpUpdateVtypeUI();
+}
+
+function rpUpdateVtypeUI() {
+  document.getElementById('rp-vtype-large').className = 'cs-vtype-btn' + (rpVtype === 'large' ? ' sel' : '');
+  document.getElementById('rp-vtype-small').className = 'cs-vtype-btn' + (rpVtype === 'small' ? ' sel' : '');
+  document.getElementById('rp-vtype-every').className = 'cs-vtype-btn' + (rpVtype === 'every' ? ' sel' : '');
+}
+
+function toggleDisabilityDiscount() {
+  setupDisabilityDiscount = !setupDisabilityDiscount;
+  const btn = document.getElementById('btn-disability');
+  if (setupDisabilityDiscount) {
+    btn.textContent = '♿ 障害者割引　あり（タクシー料金 1割引）';
+    btn.style.background = '#e8f5e9';
+    btn.style.borderColor = '#2e7d32';
+    btn.style.color = '#1b5e20';
+  } else {
+    btn.textContent = '♿ 障害者割引　なし';
+    btn.style.background = 'white';
+    btn.style.borderColor = 'var(--border)';
+    btn.style.color = 'var(--text-sub)';
+  }
+}
+
+function csSelectVtype(vtype) {
+  csVtype = vtype;
+  document.getElementById('cs-vtype-large').className = 'cs-vtype-btn' + (vtype === 'large' ? ' sel' : '');
+  document.getElementById('cs-vtype-small').className = 'cs-vtype-btn' + (vtype === 'small' ? ' sel' : '');
+  document.getElementById('cs-vtype-every').className = 'cs-vtype-btn' + (vtype === 'every' ? ' sel' : '');
+  if (!feeManuallyEdited) updateConfirmBreakdown();
+}
+
+function updateConfirmBreakdown() {
+  if (!pendingAlight) return;
+  const pa = pendingAlight;
+
+  let result;
+  if (pa.serviceType === 'taxi') {
+    // 初回タクシーなら介助料・ワゴン料を加算（最終回は完了時に再計算）
+    const addExtras = isFirstTaxiInSession();
+    result = calcTaxiFee(pa.duration, csVtype, addExtras);
+    // 障害者割引（運賃のみ1割引、10円未満切り捨て。介助料・ワゴン料は対象外）
+    if (session && session.disabilityDiscount) {
+      const discountedFare = Math.floor(result.farePart * 0.9 / 10) * 10;
+      const discountAmt    = result.farePart - discountedFare;
+      result = {
+        ...result,
+        fee:      discountedFare + result.extrasPart,
+        farePart: discountedFare,
+        breakdown: [...result.breakdown, `♿ 障害者割引 運賃のみ−10%　−¥${discountAmt.toLocaleString()}`]
+      };
+    }
+  } else if (pa.serviceType === 'kyuen') {
+    // 既存の付添い区間の累計＋今回で計算
+    const prevMins = session ? session.segments.filter(s => s.serviceType === 'kyuen').reduce((a, s) => a + s.duration, 0) : 0;
+    result = calcKyuenFee(prevMins + pa.duration);
+  } else {
+    // 既存の待機区間の累計＋今回で計算
+    const prevMins = session ? session.segments.filter(s => s.serviceType === 'taiki').reduce((a, s) => a + s.duration, 0) : 0;
+    result = calcTaikiFee(prevMins + pa.duration);
+  }
+
+  const bdHtml = result.breakdown.map(l =>
+    `<div>${escHtml(l)}</div>`
+  ).join('') +
+    `<div class="bd-total">合計　¥${result.fee.toLocaleString()}</div>`;
+  document.getElementById('cs-breakdown').innerHTML = bdHtml;
+
+  if (!feeManuallyEdited) {
+    document.getElementById('cs-feeInput').value = result.fee;
+  }
+  pendingAlight._calcFee = result.fee;
+  pendingAlight._vtype   = csVtype;
+}
+
+function onFeeManualEdit() {
+  feeManuallyEdited = true;
+}
+
+function confirmAlight() {
+  if (!pendingAlight) return;
+  const pa       = pendingAlight;
+  const feeInput = parseInt(document.getElementById('cs-feeInput').value) || 0;
+  const dest     = document.getElementById('cs-destination').value.trim();
+
+  const isTaxi  = pa.serviceType === 'taxi';
+  const tollFee = isTaxi ? (parseInt(document.getElementById('cs-tollFee').value) || 0) : 0;
+  const seg = {
+    serviceType: pa.serviceType,
+    vtype:       isTaxi ? csVtype : null,
+    departure:   isTaxi ? pa.departure : '',
+    destination: isTaxi ? dest : '',
+    place:       isTaxi ? '' : dest,
+    boardTime:   pa.boardTime.toISOString(),
+    alightTime:  pa.alightTime.toISOString(),
+    duration:    pa.duration,
+    fee:         feeInput,
+    tollFee:     tollFee,
+    paxMale:     csPaxMale,
+    paxFemale:   csPaxFemale,
+    calcFee:     pa._calcFee || 0,
+    feeEdited:   feeManuallyEdited,
+  };
+  session.segments.push(seg);
+  pendingAlight = null;
+  feeManuallyEdited = false;
+
+  document.getElementById('confirmOverlay').classList.remove('show');
+  rpUpdateTotalFee();
+  renderSegments();
+  document.getElementById('btn-complete').disabled = false;
+  const lsComp = document.getElementById('ls-complete-btn');
+  if (lsComp) lsComp.classList.add('ls-active');
+
+  // タクシーのみ次の出発地を自動入力
+  if (isTaxi) document.getElementById('rp-departure').value = dest;
+  else document.getElementById('rp-place').value = dest;
+  // 次の種別はタクシーのまま継続
+  showIdleState();
+  startClock();
+  persistActiveSession();
+
+  const h = Math.floor(seg.duration / 60), m = seg.duration % 60;
+  const dStr = h > 0 ? h + '時間' + (m > 0 ? m + '分' : '') : m + '分';
+  const tollStr = tollFee ? `（有料道路¥${tollFee.toLocaleString()}込み）` : '';
+  showToast(`✅ 区間記録 ${dStr} ¥${(feeInput + tollFee).toLocaleString()}${tollStr}`);
+}
+
+function rpUpdateTotalFee() {
+  if (!session) return;
+  applyTimeBasedFees(); // 付添い・待機は合計時間で再計算してから集計
+  const total = session.segments.reduce((a, s) => a + s.fee + (s.tollFee || 0), 0);
+  document.getElementById('rp-totalFee').textContent = '¥' + total.toLocaleString();
+  const rt = document.getElementById('rp-running-total');
+  if (rt) rt.textContent = '¥' + total.toLocaleString();
+}
+
+function renderSegments() {
+  if (!session || session.segments.length === 0) {
+    document.getElementById('segments-area').style.display = 'none';
+    return;
+  }
+  applyTimeBasedFees(); // 付添い・待機は合計時間で再計算してから表示
+  document.getElementById('segments-area').style.display = 'block';
+
+  const insertBtn = (afterIdx) =>
+    `<button onclick="openRpSegInsert(${afterIdx})"
+      style="display:block;width:100%;padding:4px;margin:4px 0;font-size:12px;font-weight:700;
+      color:var(--primary);background:var(--primary-light);border:1.5px dashed var(--primary);
+      border-radius:8px;cursor:pointer;text-align:center;">➕ ここに区間を挿入</button>`;
+
+  const parts = [];
+  // 先頭の挿入ボタン
+  parts.push(insertBtn(-1));
+
+  session.segments.forEach((seg, i) => {
+    const bt   = new Date(seg.boardTime);
+    const at   = new Date(seg.alightTime);
+    const bStr = pad(bt.getHours()) + ':' + pad(bt.getMinutes());
+    const aStr = pad(at.getHours()) + ':' + pad(at.getMinutes());
+    const h = Math.floor(seg.duration / 60), m = seg.duration % 60;
+    const dStr   = h > 0 ? h + '時間' + (m > 0 ? m + '分' : '') : m + '分';
+    const bClass = seg.serviceType === 'taxi' ? 'badge-taxi' : seg.serviceType === 'kyuen' ? 'badge-kyuen' : 'badge-taiki';
+    const bLabel = seg.serviceType === 'taxi' ? '福祉タクシー' : seg.serviceType === 'kyuen' ? '付添い' : '待機';
+    const vtypeStr = vehicleByVtype(seg.vtype)?.name || '';
+    const isTaxiSeg = seg.serviceType === 'taxi';
+    const locStr = isTaxiSeg
+      ? (seg.departure || seg.destination ? escHtml((seg.departure||'') + ' → ' + (seg.destination||'')) : '')
+      : (seg.place ? '📍 ' + escHtml(seg.place) : '');
+    const edited = seg.feeEdited ? ' ✏️' : '';
+    parts.push(`
+      <div class="seg-card">
+        <div style="position:absolute;top:8px;right:8px;display:flex;gap:4px;">
+          <button style="background:none;border:none;font-size:14px;cursor:pointer;padding:2px 4px;"
+            onclick="openRpSegEdit(${i})" title="編集">✏️</button>
+          <button class="seg-del" onclick="deleteSeg(${i})" title="削除">&#128465;&#65039;</button>
+        </div>
+        <div class="seg-top" style="padding-right:60px;">
+          <div class="seg-left">
+            <span class="seg-num">区間 ${i+1}</span>
+            <span class="badge ${bClass}">${bLabel}${vtypeStr ? ' ' + vtypeStr : ''}</span>
+          </div>
+          <div class="seg-fee">¥${seg.fee.toLocaleString()}${edited}</div>
+        </div>
+        <div class="seg-times">${bStr} &#8594; ${aStr}</div>
+        <div class="seg-meta">${dStr}${locStr ? '　' + locStr : ''}</div>
+      </div>`);
+    // 各区間の後ろに挿入ボタン
+    parts.push(insertBtn(i));
+  });
+
+  document.getElementById('segments-list').innerHTML = parts.join('');
+}
+
+function deleteSeg(i) {
+  if (!confirm('この区間を削除しますか？')) return;
+  session.segments.splice(i, 1);
+  rpUpdateTotalFee();
+  renderSegments();
+  if (session.segments.length === 0) document.getElementById('btn-complete').disabled = true;
+}
+
+function completeSession() {
+  if (!session || session.segments.length === 0) { showToast('記録された区間がありません'); return; }
+
+  // ── 介助料・ワゴン料を最終タクシー区間にも追加 ──
+  // 現時点で初回タクシーには追加済み。最終タクシーが初回と別の区間なら追加する。
+  const taxiIdxList = session.segments
+    .map((s, i) => s.serviceType === 'taxi' ? i : -1)
+    .filter(i => i >= 0);
+
+  if (taxiIdxList.length >= 2) {
+    // 最終タクシー区間に介助料・ワゴン料を追加
+    const lastTaxiIdx = taxiIdxList[taxiIdxList.length - 1];
+    const seg = session.segments[lastTaxiIdx];
+    const isLarge = seg.vtype === 'large';
+    let extras = 1000; // 介助料
+    if (isLarge) extras += 1000; // ワゴン料
+    // 介助料・ワゴン料は障害者割引対象外
+    seg.fee += extras;
+    seg.extrasAdded = extras;
+    // 内訳メモを更新
+    seg.lastTaxiExtras = true;
+  }
+
+  // ── 付添い・待機は合計時間で料金を再計算（記録中の表示と同じロジック） ──
+  applyTimeBasedFees();
+
+  const totalDuration = session.segments.reduce((a, s) => a + s.duration, 0);
+  const totalFee      = session.segments.reduce((a, s) => a + s.fee + (s.tollFee || 0), 0);
+  const firstSeg = session.segments[0];
+  const lastSeg  = session.segments[session.segments.length - 1];
+  const taxiSegs  = session.segments.filter(s => s.serviceType === 'taxi').length;
+  const kyuenSegs = session.segments.filter(s => s.serviceType === 'kyuen').length;
+  const taikiSegs = session.segments.filter(s => s.serviceType === 'taiki').length;
+  const maxCount  = Math.max(taxiSegs, kyuenSegs, taikiSegs);
+  const dominantType = taxiSegs === maxCount ? 'taxi' : kyuenSegs === maxCount ? 'kyuen' : 'taiki';
+
+  const record = {
+    id:          Date.now().toString(),
+    savedAt:     new Date().toISOString(),
+    serviceType: dominantType,
+    customer:    session.customer,
+    staff:       session.staff,
+    departure:   firstSeg.departure  || '',
+    destination: lastSeg.destination || '',
+    duration:    totalDuration,
+    fee:         totalFee,
+    memo:        session.memo,
+    paxMale:            session.paxMale   || 0,
+    paxFemale:          session.paxFemale || 0,
+    disabilityDiscount: session.disabilityDiscount || false,
+    segments:           session.segments,
+    isMultiStop:        true,
+  };
+
+  records.unshift(record);
+  persistRecords();
+
+  // スプレッドシートに送信
+  const vi = sheetVehicleInfo(record.savedAt.slice(0, 10), record.segments);
+  sendToSheet({
+    type:       'service',
+    date:       record.savedAt.slice(0, 10),
+    savedAt:    record.savedAt,
+    staff:      record.staff       || '',
+    customer:   record.customer    || '',
+    serviceType: record.serviceType || '',
+    departure:  record.departure   || '',
+    destination: record.destination || '',
+    paxMale:    record.paxMale     || 0,
+    paxFemale:  record.paxFemale   || 0,
+    disabilityDiscount: record.disabilityDiscount ? 'あり' : 'なし',
+    duration:   record.duration    || 0,
+    fee:        record.fee         || 0,
+    memo:       record.memo        || '',
+    ...vi,
+  });
+
+  showToast('✅ 保存しました（' + session.segments.length + '区間）');
+  endSession();
+}
+
+function cancelSession() {
+  if (session && session.segments && session.segments.length > 0) {
+    if (!confirm('記録中のデータを破棄してもよいですか？')) return;
+  }
+  endSession();
+}
+
+// ══════════════════════════════════════
+//  基本情報編集
+// ══════════════════════════════════════
+let seDiscount = false;
+let sePaxMale = 0;
+let sePaxFemale = 0;
+
+function openSessionEdit() {
+  if (!session) return;
+  seDiscount = session.disabilityDiscount;
+  sePaxMale  = session.paxMale;
+  sePaxFemale = session.paxFemale;
+  document.getElementById('se-customerName').value = session.customer;
+  document.getElementById('se-staffName').value    = session.staff || '';
+  document.getElementById('se-memo').value         = session.memo  || '';
+  document.getElementById('se-paxMaleVal').textContent   = sePaxMale;
+  document.getElementById('se-paxFemaleVal').textContent = sePaxFemale;
+  seRenderDisability();
+  document.getElementById('sessionEditOverlay').classList.add('show');
+}
+
+function closeSessionEdit() {
+  document.getElementById('sessionEditOverlay').classList.remove('show');
+}
+
+function seChangePax(gender, delta) {
+  if (gender === 'male') {
+    sePaxMale = Math.max(0, sePaxMale + delta);
+    document.getElementById('se-paxMaleVal').textContent = sePaxMale;
+  } else {
+    sePaxFemale = Math.max(0, sePaxFemale + delta);
+    document.getElementById('se-paxFemaleVal').textContent = sePaxFemale;
+  }
+}
+
+function seToggleDisability() {
+  seDiscount = !seDiscount;
+  seRenderDisability();
+}
+
+function seRenderDisability() {
+  const btn = document.getElementById('se-btn-disability');
+  if (seDiscount) {
+    btn.textContent = '♿ 障害者割引　あり';
+    btn.style.background    = 'var(--primary-light)';
+    btn.style.borderColor   = 'var(--primary)';
+    btn.style.color         = 'var(--primary)';
+  } else {
+    btn.textContent = '♿ 障害者割引　なし';
+    btn.style.background    = 'white';
+    btn.style.borderColor   = 'var(--border)';
+    btn.style.color         = 'var(--text-sub)';
+  }
+}
+
+function saveSessionEdit() {
+  const customer = document.getElementById('se-customerName').value.trim();
+  if (!customer) { showToast('お客様名を入力してください'); return; }
+  session.customer           = customer;
+  session.staff              = document.getElementById('se-staffName').value;
+  session.memo               = document.getElementById('se-memo').value.trim();
+  session.paxMale            = sePaxMale;
+  session.paxFemale          = sePaxFemale;
+  session.disabilityDiscount = seDiscount;
+  document.getElementById('rp-customer').textContent = customer + ' 様';
+  document.getElementById('rp-staff').textContent    = session.staff ? '担当：' + session.staff : '';
+  document.getElementById('ls-customer').textContent = customer + ' 様';
+  rpUpdateTotalFee();
+  persistActiveSession();
+  closeSessionEdit();
+  showToast('✅ 基本情報を更新しました');
+}
+
+function endSession() {
+  stopClock();
+  if (elapsedTimer) { clearInterval(elapsedTimer); elapsedTimer = null; }
+  // すべてのモーダルを閉じる
+  ['confirmOverlay','editOverlay','segEditOverlay','sessionEditOverlay'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('show');
+  });
+  // 横向きオーバーレイをリセット
+  const lsComp     = document.getElementById('ls-complete-btn');
+  const lsIdleCtrl = document.getElementById('ls-idle-controls');
+  const lsBtn      = document.getElementById('ls-btn-area');
+  const lsFare     = document.getElementById('ls-fare');
+  const lsFareLbl  = document.getElementById('ls-fare-label');
+  const lsElRow    = document.getElementById('ls-elapsed-row');
+  if (lsComp)     lsComp.classList.remove('ls-active');
+  if (lsIdleCtrl) lsIdleCtrl.style.display = 'none';
+  if (lsBtn)      lsBtn.style.display      = 'none';
+  if (lsFare)     { lsFare.style.display = ''; lsFare.textContent = '¥0'; }
+  if (lsFareLbl)  lsFareLbl.style.display  = '';
+  if (lsElRow)    lsElRow.style.display    = '';
+  clearActiveSession();
+  session = null; currentRide = null; pendingAlight = null;
+  rpServiceType = 'taxi'; setupServiceType = null;
+
+  setupPaxMale = 0; setupPaxFemale = 0;
+  document.getElementById('paxMaleVal').textContent   = '0';
+  document.getElementById('paxFemaleVal').textContent = '0';
+  rpVtype = 'large';
+  setupDisabilityDiscount = false;
+  const btnDis = document.getElementById('btn-disability');
+  btnDis.textContent = '♿ 障害者割引　なし';
+  btnDis.style.background = 'white';
+  btnDis.style.borderColor = 'var(--border)';
+  btnDis.style.color = 'var(--text-sub)';
+  document.getElementById('customerName').value = '';
+  document.getElementById('staffName').value = '';
+  document.getElementById('setupMemo').value    = '';
+  document.getElementById('rp-departure').value = '';
+  document.getElementById('btn-taxi').className  = 'stype-btn';
+  document.getElementById('btn-kyuen').className = 'stype-btn';
+  document.getElementById('btn-complete').disabled = true;
+  document.getElementById('segments-list').innerHTML = '';
+  document.getElementById('segments-area').style.display = 'none';
+
+  document.getElementById('phase-setup').style.display     = 'block';
+  document.getElementById('phase-recording').style.display = 'none';
+}
+
+// ══════════════════════════════════════
+//  Manual mode
+// ══════════════════════════════════════
+function switchToManual() {
+  document.getElementById('phase-setup').style.display  = 'none';
+  document.getElementById('phase-manual').style.display = 'block';
+}
+function switchToLive() {
+  document.getElementById('phase-manual').style.display = 'none';
+  document.getElementById('phase-setup').style.display  = 'block';
+}
+
+function mSelectService(type) {
+  mServiceType = type;
+  document.getElementById('m-btn-taxi').className  = 'stype-btn' + (type === 'taxi'  ? ' sel-taxi'  : '');
+  document.getElementById('m-btn-kyuen').className = 'stype-btn' + (type === 'kyuen' ? ' sel-kyuen' : '');
+  document.getElementById('m-btn-taiki').className = 'stype-btn' + (type === 'taiki' ? ' sel-taiki' : '');
+  const isTaxi = type === 'taxi';
+  document.getElementById('m-vtype-card').style.display  = isTaxi ? 'block' : 'none';
+  document.getElementById('m-route-card').style.display  = isTaxi ? 'block' : 'none';
+  document.getElementById('m-place-card').style.display  = isTaxi ? 'none'  : 'block';
+  document.getElementById('m-toll-card').style.display   = isTaxi ? 'block' : 'none';
+  // 時刻ラベル切り替え
+  document.getElementById('m-board-label').textContent  = isTaxi ? '乗車時刻' : '開始時刻';
+  document.getElementById('m-alight-label').textContent = isTaxi ? '下車時刻' : '終了時刻';
+  if (isTaxi && !mVtype) mSelectVtype(settings.defaultVtype || 'large');
+  mAutoCalc();
+}
+
+function mSelectVtype(vtype) {
+  mVtype = vtype;
+  document.getElementById('m-vtype-large').className = 'vtype-btn' + (vtype === 'large' ? ' sel' : '');
+  document.getElementById('m-vtype-small').className = 'vtype-btn' + (vtype === 'small' ? ' sel' : '');
+  document.getElementById('m-vtype-every').className = 'vtype-btn' + (vtype === 'every' ? ' sel' : '');
+  mAutoCalc();
+}
+
+function buildTimeSelects() {
+  [['m-boardH','m-boardM'],['m-alightH','m-alightM']].forEach(([hId, mId]) => {
+    const sh = document.getElementById(hId);
+    const sm = document.getElementById(mId);
+    for (let h = 0; h <= 23; h++) { const o = document.createElement('option'); o.value = h; o.textContent = pad(h); sh.appendChild(o); }
+    for (let m = 0; m <= 59; m++) { const o = document.createElement('option'); o.value = m; o.textContent = pad(m); sm.appendChild(o); }
+  });
+}
+function mSetDefaultTime() {
+  const n = new Date();
+  document.getElementById('m-boardH').value  = n.getHours();
+  document.getElementById('m-boardM').value  = n.getMinutes();
+  document.getElementById('m-alightH').value = n.getHours();
+  document.getElementById('m-alightM').value = n.getMinutes();
+}
+function mGetValues() {
+  return {
+    bH: +document.getElementById('m-boardH').value,
+    bM: +document.getElementById('m-boardM').value,
+    aH: +document.getElementById('m-alightH').value,
+    aM: +document.getElementById('m-alightM').value,
+  };
+}
+
+function mCalcResult() {
+  const { bH, bM, aH, aM } = mGetValues();
+  const duration = (aH * 60 + aM) - (bH * 60 + bM);
+  if (duration <= 0) return { ok: false, msg: '下車時刻は乗車時刻より後に設定してください' };
+
+  let calcResult;
+  if (mServiceType === 'taxi') {
+    calcResult = calcTaxiFee(duration, mVtype || 'large', false);
+  } else if (mServiceType === 'kyuen') {
+    calcResult = calcKyuenFee(duration);
+  } else {
+    calcResult = calcTaikiFee(duration);
+  }
+  return { ok: true, duration, fee: calcResult.fee, breakdown: calcResult.breakdown };
+}
+
+function mAutoCalc() {
+  if (!mServiceType) return;
+  const r = mCalcResult();
+  showMFeeResult(r);
+}
+function mDoCalc() {
+  if (!mServiceType) { showToast('サービス種別を選択してください'); return; }
+  showMFeeResult(mCalcResult());
+}
+
+function showMFeeResult(r) {
+  const feeEl = document.getElementById('m-feeResult');
+  const errEl = document.getElementById('m-feeError');
+  errEl.classList.remove('show'); feeEl.classList.remove('show');
+  if (!r.ok) { errEl.textContent = '⚠ ' + r.msg; errEl.classList.add('show'); return; }
+  const h = Math.floor(r.duration / 60), m = r.duration % 60;
+  const dStr = h > 0 ? h + '時間' + (m > 0 ? m + '分' : '') : m + '分';
+  const mToll = mServiceType === 'taxi' ? (parseInt(document.getElementById('m-tollFee').value) || 0) : 0;
+  document.getElementById('m-feeAmount').textContent = '¥' + (r.fee + mToll).toLocaleString();
+  document.getElementById('m-feeDetail').innerHTML =
+    `乗車時間：${dStr}<br>` + r.breakdown.map(l => escHtml(l)).join('<br>') +
+    (mToll ? `<br>🛣️ 有料道路 ¥${mToll.toLocaleString()}` : '');
+  feeEl.classList.add('show');
+}
+
+function mDoSave() {
+  if (!mServiceType) { showToast('サービス種別を選択してください'); return; }
+  const customer = document.getElementById('m-customerName').value.trim();
+  if (!customer) { showToast('お客様名を入力してください'); document.getElementById('m-customerName').focus(); return; }
+  const r = mCalcResult();
+  if (!r.ok) { showMFeeResult(r); return; }
+  showMFeeResult(r);
+
+  const { bH, bM, aH, aM } = mGetValues();
+  const bd = new Date(); bd.setHours(bH, bM, 0, 0);
+  const ad = new Date(); ad.setHours(aH, aM, 0, 0);
+
+  const isTaxiM = mServiceType === 'taxi';
+  const mTollFee = isTaxiM ? (parseInt(document.getElementById('m-tollFee').value) || 0) : 0;
+  const seg = {
+    serviceType: mServiceType,
+    vtype:       isTaxiM ? mVtype : null,
+    departure:   isTaxiM ? document.getElementById('m-departure').value.trim() : '',
+    destination: isTaxiM ? document.getElementById('m-destination').value.trim() : '',
+    place:       isTaxiM ? '' : document.getElementById('m-place').value.trim(),
+    boardTime:   bd.toISOString(),
+    alightTime:  ad.toISOString(),
+    duration:    r.duration,
+    fee:         r.fee,
+    tollFee:     mTollFee,
+    paxMale:     parseInt(document.getElementById('m-paxMale').value)   || 0,
+    paxFemale:   parseInt(document.getElementById('m-paxFemale').value) || 0,
+  };
+  const record = {
+    id: Date.now().toString(),
+    savedAt: new Date().toISOString(),
+    serviceType: mServiceType,
+    customer,
+    staff:       document.getElementById('m-staffName').value.trim(),
+    departure:   seg.departure,
+    destination: seg.destination,
+    place:       seg.place,
+    duration:    r.duration,
+    fee:         r.fee + mTollFee,
+    memo:        document.getElementById('m-memo').value.trim(),
+    segments:    [seg],
+    isMultiStop: false,
+  };
+  records.unshift(record);
+  persistRecords();
+
+  // スプレッドシート（運転日報）にも送信（リアルタイム記録と同じ形式）
+  const viM = sheetVehicleInfo(record.savedAt.slice(0, 10), record.segments);
+  sendToSheet({
+    type:       'service',
+    date:       record.savedAt.slice(0, 10),
+    savedAt:    record.savedAt,
+    staff:      record.staff       || '',
+    customer:   record.customer    || '',
+    serviceType: record.serviceType || '',
+    departure:  record.departure   || '',
+    destination: record.destination || '',
+    paxMale:    seg.paxMale        || 0,
+    paxFemale:  seg.paxFemale      || 0,
+    disabilityDiscount: 'なし',
+    duration:   record.duration    || 0,
+    fee:        record.fee         || 0,
+    memo:       record.memo        || '',
+    ...viM,
+  });
+  showToast('✅ 保存しました（日報シートにも送信）');
+
+  // Reset
+  ['m-customerName','m-staffName','m-departure','m-destination','m-place','m-memo'].forEach(id => {
+    document.getElementById(id).value = '';
+  });
+  mServiceType = null;
+  document.getElementById('m-btn-taxi').className  = 'stype-btn';
+  document.getElementById('m-btn-kyuen').className = 'stype-btn';
+  document.getElementById('m-btn-taiki').className = 'stype-btn';
+  document.getElementById('m-vtype-card').style.display  = 'none';
+  document.getElementById('m-route-card').style.display  = 'block';
+  document.getElementById('m-place-card').style.display  = 'none';
+  document.getElementById('m-toll-card').style.display   = 'none';
+  document.getElementById('m-tollFee').value = 0;
+  document.getElementById('m-feeResult').classList.remove('show');
+  mSetDefaultTime();
+}
+
+// ══════════════════════════════════════
+//  Record List
+// ══════════════════════════════════════
+function renderList() {
+  const filter   = (document.getElementById('filterType') || {}).value || '';
+  const filtered = filter
+    ? records.filter(r => r.serviceType === filter || (r.segments || []).some(s => s.serviceType === filter))
+    : records;
+
+  document.getElementById('s-count').textContent = filtered.length;
+  document.getElementById('s-fee').textContent   = '¥' + filtered.reduce((a,r) => a + r.fee, 0).toLocaleString();
+  document.getElementById('s-time').textContent  = filtered.reduce((a,r) => a + r.duration, 0);
+
+  const container = document.getElementById('recordList');
+  if (filtered.length === 0) {
+    container.innerHTML = `<div class="empty-state"><div class="e-icon">📋</div><p>記録がありません</p></div>`;
+    return;
+  }
+  const groups = {};
+  filtered.forEach(r => {
+    const d = (r.savedAt || '').slice(0, 10) || '不明';
+    (groups[d] = groups[d] || []).push(r);
+  });
+  let html = '';
+  Object.keys(groups).sort((a,b) => b.localeCompare(a)).forEach(date => {
+    const dayFee = groups[date].reduce((a,r) => a + r.fee, 0);
+    html += `<div class="date-header"><span>${formatDateLabel(date)}</span><span>¥${dayFee.toLocaleString()}</span></div>`;
+    groups[date].forEach(r => { html += buildRecordCard(r); });
+  });
+  container.innerHTML = html;
+}
+
+function buildRecordCard(r) {
+  const bLabel = r.serviceType === 'taxi' ? '福祉タクシー' : r.serviceType === 'kyuen' ? '付添い' : '待機';
+  const bClass = r.serviceType === 'taxi' ? 'badge-taxi'  : r.serviceType === 'kyuen' ? 'badge-kyuen' : 'badge-taiki';
+  const h = Math.floor(r.duration / 60), m = r.duration % 60;
+  const dStr = h > 0 ? h + '時間' + (m > 0 ? m + '分' : '') : m + '分';
+  const isTaxiR = r.serviceType === 'taxi';
+  const locHtml = isTaxiR
+    ? ((r.departure || r.destination) ? `<span class="rec-route">${escHtml((r.departure||'') + ' → ' + (r.destination||''))}</span>` : '')
+    : (r.place ? `<span class="rec-route">📍 ${escHtml(r.place)}</span>` : '');
+
+  let segsHtml = '';
+  if (r.segments && r.segments.length > 0) {
+    const insBtn = (afterIdx) =>
+      `<div style="text-align:center;margin:2px 0;">
+        <button onclick="openSegInsert('${r.id}',${afterIdx})"
+          style="font-size:11px;color:var(--primary);background:var(--primary-light);
+          border:1px dashed var(--primary);border-radius:6px;padding:2px 10px;cursor:pointer;">
+          ➕ ここに挿入
+        </button>
+      </div>`;
+
+    const rowParts = [insBtn(-1)];
+    r.segments.forEach((s, i) => {
+      const bt   = new Date(s.boardTime);
+      const at   = new Date(s.alightTime);
+      const bStr = pad(bt.getHours()) + ':' + pad(bt.getMinutes());
+      const aStr = pad(at.getHours()) + ':' + pad(at.getMinutes());
+      const sh = Math.floor(s.duration / 60), sm = s.duration % 60;
+      const sdStr = sh > 0 ? sh + '時間' + (sm > 0 ? sm + '分' : '') : sm + '分';
+      const icon  = s.serviceType === 'taxi' ? '🚗' : s.serviceType === 'kyuen' ? '🦮' : '⏳';
+      const vt    = vehicleByVtype(s.vtype)?.name || '';
+      const locS  = s.serviceType === 'taxi'
+        ? ((s.departure||s.destination) ? ` ${escHtml(s.departure||'')} → ${escHtml(s.destination||'')}` : '')
+        : (s.place ? ` 📍${escHtml(s.place)}` : '');
+      const edited   = s.feeEdited ? ' ✏️' : '';
+      const tollStr  = s.tollFee ? ` 🛣️¥${s.tollFee.toLocaleString()}` : '';
+      const totalPax = (s.paxMale||0) + (s.paxFemale||0);
+      const paxStr   = totalPax > 0 ? ` 👤男${s.paxMale||0}・女${s.paxFemale||0}名` : '';
+      rowParts.push(`<div class="rec-seg-row" style="display:flex;justify-content:space-between;align-items:flex-start;gap:4px;">
+        <span>${icon} 区間${i+1} ${bStr}〜${aStr} ${sdStr} ¥${s.fee.toLocaleString()}${edited}${vt ? ' ['+vt+']' : ''}${locS}${tollStr}${paxStr}</span>
+        <span style="display:flex;gap:2px;flex-shrink:0;">
+          <button onclick="openSegEditModal('${r.id}',${i})" style="background:none;border:none;font-size:15px;cursor:pointer;color:var(--primary);padding:4px 6px;touch-action:manipulation;" title="区間を編集">✏️</button>
+          <button onclick="deleteSegment('${r.id}',${i})" style="background:none;border:none;font-size:15px;cursor:pointer;color:var(--danger);padding:4px 6px;touch-action:manipulation;" title="区間を削除">🗑️</button>
+        </span>
+      </div>`);
+      rowParts.push(insBtn(i));
+    });
+    const label = r.segments.length > 1 ? `区間詳細 (${r.segments.length}区間)` : '区間詳細';
+    segsHtml = `
+      <span class="rec-segs-toggle" onclick="toggleSegs(this)">▶ ${label}</span>
+      <div class="rec-segs-detail" style="display:none;">${rowParts.join('')}</div>`;
+  }
+
+  const memoHtml = r.memo
+    ? `<div style="font-size:12px;color:var(--text-sub);background:var(--bg);border-radius:6px;padding:5px 9px;margin-top:5px;">${escHtml(r.memo)}</div>`
+    : '';
+
+  return `
+    <div class="rec-card">
+      <div style="position:absolute;top:11px;right:10px;display:flex;gap:4px;z-index:10;">
+        <button style="background:none;border:none;font-size:17px;cursor:pointer;color:#e65100;padding:6px;border-radius:50%;touch-action:manipulation;" onclick="printInvoice('${r.id}')" title="料金明細書">🧾</button>
+        <button style="background:none;border:none;font-size:17px;cursor:pointer;color:var(--primary);padding:6px;border-radius:50%;touch-action:manipulation;" onclick="openEditModal('${r.id}')" title="編集">✏️</button>
+        <button class="rec-del" onclick="deleteRecord('${r.id}')" title="削除">🗑️</button>
+      </div>
+      <div class="rec-top" style="padding-right:110px;">
+        <div class="rec-customer">${escHtml(r.customer)}</div>
+        <div class="rec-fee">¥${r.fee.toLocaleString()}</div>
+      </div>
+      <div class="rec-middle">
+        <span class="badge ${bClass}">${bLabel}</span>
+        ${locHtml}
+        ${r.segments && r.segments.length > 1 ? `<span class="badge badge-multi">${r.segments.length}区間</span>` : ''}
+      </div>
+      <div class="rec-bottom">
+        <span>⏱ ${dStr}</span>
+        ${r.staff ? `<span>👤 ${escHtml(r.staff)}</span>` : ''}
+        ${((r.paxMale||0)+(r.paxFemale||0)) > 0 ? `<span>🧍男${r.paxMale||0}・女${r.paxFemale||0}名</span>` : ''}
+        ${r.savedAt ? `<span>${r.savedAt.slice(11,16)}</span>` : ''}
+      </div>
+      ${segsHtml}
+      ${memoHtml}
+    </div>`;
+}
+
+function toggleSegs(el) {
+  const detail = el.nextElementSibling;
+  const open = detail.style.display === 'none';
+  detail.style.display = open ? 'block' : 'none';
+  el.textContent = (open ? '▼' : '▶') + el.textContent.slice(1);
+}
+
+function deleteRecord(id) {
+  if (!confirm('この記録を削除しますか？')) return;
+  records = records.filter(r => r.id !== id);
+  persistRecords(); renderList(); showToast('削除しました');
+}
+
+// ── 編集モーダル ──
+let editingId = null;
+
+function openEditModal(id) {
+  const r = records.find(rec => rec.id === id);
+  if (!r) return;
+  editingId = id;
+
+  document.getElementById('ed-customer').value    = r.customer   || '';
+  document.getElementById('ed-staff').value       = r.staff      || '';
+  document.getElementById('ed-fee').value         = r.fee        || 0;
+  document.getElementById('ed-memo').value        = r.memo       || '';
+
+  const isTaxi = r.serviceType === 'taxi';
+  document.getElementById('ed-route-row').style.display = isTaxi ? 'block' : 'none';
+  document.getElementById('ed-place-row').style.display = isTaxi ? 'none'  : 'block';
+
+  if (isTaxi) {
+    document.getElementById('ed-departure').value   = r.departure   || '';
+    document.getElementById('ed-destination').value = r.destination || '';
+  } else {
+    document.getElementById('ed-place').value = r.place || '';
+  }
+
+  document.getElementById('editOverlay').classList.add('show');
+}
+
+function saveEdit() {
+  const r = records.find(rec => rec.id === editingId);
+  if (!r) return;
+
+  r.customer    = document.getElementById('ed-customer').value.trim();
+  r.staff       = document.getElementById('ed-staff').value.trim();
+  r.fee         = parseInt(document.getElementById('ed-fee').value) || 0;
+  r.memo        = document.getElementById('ed-memo').value.trim();
+
+  const isTaxi = r.serviceType === 'taxi';
+  if (isTaxi) {
+    r.departure   = document.getElementById('ed-departure').value.trim();
+    r.destination = document.getElementById('ed-destination').value.trim();
+    // 1区間記録の場合は区間にも反映
+    if (r.segments && r.segments.length === 1) {
+      r.segments[0].departure   = r.departure;
+      r.segments[0].destination = r.destination;
+      r.segments[0].fee         = r.fee;
+    }
+  } else {
+    r.place = document.getElementById('ed-place').value.trim();
+    if (r.segments && r.segments.length === 1) {
+      r.segments[0].place = r.place;
+      r.segments[0].fee   = r.fee;
+    }
+  }
+
+  persistRecords();
+  document.getElementById('editOverlay').classList.remove('show');
+  renderList();
+  showToast('✅ 編集を保存しました');
+}
+// ── 区間編集 ──
+let segEditingRecordId = null;
+let segEditingIdx      = -1;
+let segInsertAfterIdx  = -1;
+let segEditDateRef     = null;
+// 'edit_record'|'insert_record'|'edit_session'|'insert_session'
+let segEditMode        = 'edit_record';
+let seServiceType = 'taxi';
+let seVtype       = 'large';
+let seSegDuration = 0;
+let seHasExtras   = false;
+
+// ── 共通モーダル表示ヘルパー ──
+function seShowModal(title, hint, bh, bm, ah, am, stype, vtype, dep, dest, place, fee, tollFee) {
+  document.getElementById('se-modal-title').textContent = title;
+  const hintEl = document.getElementById('se-insert-hint');
+  if (hint) { hintEl.textContent = hint; hintEl.style.display = 'block'; }
+  else      { hintEl.style.display = 'none'; }
+  document.getElementById('se-bh').value = bh;
+  document.getElementById('se-bm').value = bm;
+  document.getElementById('se-ah').value = ah;
+  document.getElementById('se-am').value = am;
+  seServiceType = stype;  seVtype = vtype;
+  document.getElementById('se-departure').value   = dep;
+  document.getElementById('se-destination').value = dest;
+  document.getElementById('se-place').value        = place;
+  document.getElementById('se-fee').value          = fee;
+  document.getElementById('se-toll').value         = tollFee || 0;
+  seUpdateTypeUI(); seUpdateVtypeUI();
+  document.getElementById('segEditOverlay').classList.add('show');
+}
+
+// ── 履歴：区間編集 ──
+function openSegEditModal(recordId, segIdx) {
+  const r = records.find(rec => rec.id === recordId);
+  if (!r || !r.segments || !r.segments[segIdx]) return;
+  segEditingRecordId = recordId; segEditingIdx = segIdx;
+  segEditMode = 'edit_record';
+  const s = r.segments[segIdx];
+  seServiceType = s.serviceType || 'taxi';
+  seVtype       = s.vtype       || 'large';
+  seSegDuration = s.duration    || 0;
+  if (s.serviceType === 'taxi') {
+    const baseFare = calcTaxiFee(seSegDuration, s.vtype || 'large', false).fee;
+    seHasExtras = (s.fee || 0) > baseFare;
+  } else { seHasExtras = false; }
+  const bt = new Date(s.boardTime), at = new Date(s.alightTime);
+  seShowModal('✏️ 区間を編集', null,
+    bt.getHours(), bt.getMinutes(), at.getHours(), at.getMinutes(),
+    seServiceType, seVtype,
+    s.departure||'', s.destination||'', s.place||'', s.fee||0, s.tollFee||0);
+}
+
+// ── 履歴：区間挿入 ──
+function openSegInsert(recordId, afterIdx) {
+  const r = records.find(rec => rec.id === recordId);
+  if (!r) return;
+  segEditingRecordId = recordId; segInsertAfterIdx = afterIdx;
+  segEditMode = 'insert_record';
+  const refSeg  = afterIdx >= 0 ? r.segments[afterIdx] : r.segments[0];
+  const refDate = refSeg ? new Date(refSeg.alightTime || refSeg.boardTime)
+                         : new Date(r.savedAt || Date.now());
+  segEditDateRef = refDate;
+  const rh = refDate.getHours(), rm = refDate.getMinutes();
+  const eh = rh, em = Math.min(59, rm + 10);
+  seServiceType = 'taxi'; seVtype = 'large'; seHasExtras = false; seSegDuration = 10;
+  const hint = afterIdx >= 0
+    ? `区間${afterIdx+1}の後ろに挿入されます`
+    : '先頭に挿入されます';
+  seShowModal('➕ 区間を挿入', hint, rh, rm, eh, em, 'taxi', 'large', '', '', '', 0);
+  seRecalcFee();
+}
+
+// ── 記録中：区間編集 ──
+function openRpSegEdit(segIdx) {
+  if (!session || !session.segments[segIdx]) return;
+  const s = session.segments[segIdx];
+  segEditingIdx = segIdx; segEditMode = 'edit_session';
+  seServiceType = s.serviceType || 'taxi';
+  seVtype       = s.vtype       || 'large';
+  seSegDuration = s.duration    || 0;
+  if (s.serviceType === 'taxi') {
+    seHasExtras = (s.fee||0) > calcTaxiFee(seSegDuration, seVtype, false).fee;
+  } else { seHasExtras = false; }
+  const bt = new Date(s.boardTime), at = new Date(s.alightTime);
+  seShowModal('✏️ 区間を編集（記録中）', null,
+    bt.getHours(), bt.getMinutes(), at.getHours(), at.getMinutes(),
+    seServiceType, seVtype,
+    s.departure||'', s.destination||'', s.place||'', s.fee||0, s.tollFee||0);
+}
+
+// ── 記録中：区間挿入 ──
+function openRpSegInsert(afterIdx) {
+  if (!session) return;
+  segInsertAfterIdx = afterIdx; segEditMode = 'insert_session';
+  const refSeg  = afterIdx >= 0 ? session.segments[afterIdx] : null;
+  const refDate = refSeg ? new Date(refSeg.alightTime) : new Date();
+  segEditDateRef = refDate;
+  const rh = refDate.getHours(), rm = refDate.getMinutes();
+  const eh = rh, em = Math.min(59, rm + 10);
+  seServiceType = 'taxi'; seVtype = rpVtype || 'large'; seHasExtras = false; seSegDuration = 10;
+  const hint = afterIdx >= 0
+    ? `区間${afterIdx+1}の後ろに挿入されます`
+    : '先頭に挿入されます';
+  seShowModal('➕ 区間を挿入', hint, rh, rm, eh, em, 'taxi', seVtype, '', '', '', 0);
+  seRecalcFee();
+}
+
+function seRecalcFee() {
+  const bh = parseInt(document.getElementById('se-bh').value) || 0;
+  const bm = parseInt(document.getElementById('se-bm').value) || 0;
+  const ah = parseInt(document.getElementById('se-ah').value) || 0;
+  const am = parseInt(document.getElementById('se-am').value) || 0;
+  seSegDuration = Math.max(1, (ah * 60 + am) - (bh * 60 + bm));
+  let fee = 0;
+  if (seServiceType === 'taxi') {
+    fee = calcTaxiFee(seSegDuration, seVtype, seHasExtras).fee;
+  } else if (seServiceType === 'kyuen') {
+    fee = calcKyuenFee(seSegDuration).fee;
+  } else {
+    fee = calcTaikiFee(seSegDuration).fee;
+  }
+  document.getElementById('se-fee').value = fee;
+}
+
+function seSelectType(t) {
+  seServiceType = t;
+  seUpdateTypeUI();
+  seRecalcFee();
+}
+
+function seUpdateTypeUI() {
+  ['taxi','kyuen','taiki'].forEach(t => {
+    document.getElementById('se-btn-'+t).className = 'cs-vtype-btn' + (seServiceType === t ? ' sel' : '');
+  });
+  const isTaxi = seServiceType === 'taxi';
+  document.getElementById('se-vtype-row').style.display  = isTaxi ? 'block' : 'none';
+  document.getElementById('se-route-row').style.display  = isTaxi ? 'block' : 'none';
+  document.getElementById('se-place-row').style.display  = isTaxi ? 'none'  : 'block';
+  document.getElementById('se-toll-row').style.display   = isTaxi ? 'block' : 'none';
+}
+
+function seSelectVtype(v) {
+  seVtype = v;
+  seUpdateVtypeUI();
+  seRecalcFee();
+}
+
+function seUpdateVtypeUI() {
+  document.getElementById('se-vtype-large').className = 'cs-vtype-btn' + (seVtype === 'large' ? ' sel' : '');
+  document.getElementById('se-vtype-small').className = 'cs-vtype-btn' + (seVtype === 'small' ? ' sel' : '');
+  document.getElementById('se-vtype-every').className = 'cs-vtype-btn' + (seVtype === 'every' ? ' sel' : '');
+}
+
+function saveSegEdit() {
+  const bh  = parseInt(document.getElementById('se-bh').value) || 0;
+  const bm  = parseInt(document.getElementById('se-bm').value) || 0;
+  const ah  = parseInt(document.getElementById('se-ah').value) || 0;
+  const am  = parseInt(document.getElementById('se-am').value) || 0;
+  const fee = parseInt(document.getElementById('se-fee').value) || 0;
+  const toll = seServiceType === 'taxi' ? (parseInt(document.getElementById('se-toll').value) || 0) : 0;
+  const dep  = seServiceType === 'taxi' ? document.getElementById('se-departure').value.trim()   : '';
+  const dest = seServiceType === 'taxi' ? document.getElementById('se-destination').value.trim() : '';
+  const plc  = seServiceType !== 'taxi' ? document.getElementById('se-place').value.trim()       : '';
+
+  function makeTimestamps(refDate) {
+    const bt = new Date(refDate); bt.setHours(bh, bm, 0, 0);
+    const at = new Date(refDate); at.setHours(ah, am, 0, 0);
+    const duration = Math.max(1, Math.round((at - bt) / 60000));
+    return { bt, at, duration };
+  }
+  function applyToSeg(s, bt, at, duration) {
+    s.serviceType = seServiceType;
+    s.vtype       = seServiceType === 'taxi' ? seVtype : null;
+    s.boardTime   = bt.toISOString();
+    s.alightTime  = at.toISOString();
+    s.duration    = duration;
+    s.fee         = fee;
+    s.tollFee     = toll;
+    s.feeEdited   = true;
+    s.departure   = dep; s.destination = dest; s.place = plc;
+  }
+
+  if (segEditMode === 'edit_record') {
+    const r = records.find(rec => rec.id === segEditingRecordId);
+    if (!r || !r.segments[segEditingIdx]) return;
+    const s = r.segments[segEditingIdx];
+    const { bt, at, duration } = makeTimestamps(new Date(s.boardTime));
+    applyToSeg(s, bt, at, duration);
+    r.fee = r.segments.reduce((a,sg)=>a+sg.fee+(sg.tollFee||0),0);
+    r.duration = r.segments.reduce((a,sg)=>a+sg.duration,0);
+    persistRecords();
+    document.getElementById('segEditOverlay').classList.remove('show');
+    renderList(); showToast('✅ 区間を更新しました');
+
+  } else if (segEditMode === 'insert_record') {
+    const r = records.find(rec => rec.id === segEditingRecordId);
+    if (!r) return;
+    const { bt, at, duration } = makeTimestamps(segEditDateRef || new Date(r.savedAt||Date.now()));
+    const newSeg = { serviceType:seServiceType, vtype:seServiceType==='taxi'?seVtype:null,
+      boardTime:bt.toISOString(), alightTime:at.toISOString(), duration, fee, tollFee:toll, feeEdited:true,
+      departure:dep, destination:dest, place:plc, paxMale:0, paxFemale:0 };
+    r.segments.splice(segInsertAfterIdx + 1, 0, newSeg);
+    r.fee = r.segments.reduce((a,sg)=>a+sg.fee+(sg.tollFee||0),0);
+    r.duration = r.segments.reduce((a,sg)=>a+sg.duration,0);
+    persistRecords();
+    document.getElementById('segEditOverlay').classList.remove('show');
+    renderList(); showToast('✅ 区間を挿入しました');
+
+  } else if (segEditMode === 'edit_session') {
+    if (!session || !session.segments[segEditingIdx]) return;
+    const s = session.segments[segEditingIdx];
+    const { bt, at, duration } = makeTimestamps(new Date(s.boardTime));
+    applyToSeg(s, bt, at, duration);
+    rpUpdateTotalFee(); renderSegments();
+    document.getElementById('segEditOverlay').classList.remove('show');
+    showToast('✅ 区間を更新しました');
+
+  } else if (segEditMode === 'insert_session') {
+    if (!session) return;
+    const { bt, at, duration } = makeTimestamps(segEditDateRef || new Date());
+    const newSeg = { serviceType:seServiceType, vtype:seServiceType==='taxi'?seVtype:null,
+      boardTime:bt.toISOString(), alightTime:at.toISOString(), duration, fee, tollFee:toll, feeEdited:true,
+      departure:dep, destination:dest, place:plc, paxMale:0, paxFemale:0 };
+    session.segments.splice(segInsertAfterIdx + 1, 0, newSeg);
+    document.getElementById('btn-complete').disabled = false;
+    rpUpdateTotalFee(); renderSegments();
+    document.getElementById('segEditOverlay').classList.remove('show');
+    showToast('✅ 区間を挿入しました');
+  }
+}
+
+function deleteSegment(recordId, segIdx) {
+  const r = records.find(rec => rec.id === recordId);
+  if (!r || !r.segments) return;
+  if (r.segments.length <= 1) {
+    if (!confirm('区間が1つしかないため、記録ごと削除されます。よろしいですか？')) return;
+    records = records.filter(rec => rec.id !== recordId);
+    persistRecords();
+    renderList();
+    showToast('🗑️ 記録を削除しました');
+    return;
+  }
+  if (!confirm(`区間${segIdx + 1}を削除しますか？`)) return;
+  r.segments.splice(segIdx, 1);
+  r.fee      = r.segments.reduce((a, s) => a + s.fee + (s.tollFee || 0), 0);
+  r.duration = r.segments.reduce((a, s) => a + s.duration, 0);
+  persistRecords();
+  renderList();
+  showToast('🗑️ 区間を削除しました');
+}
+
+function clearAllRecords() {
+  if (!confirm('すべての記録を削除します。元に戻せません。')) return;
+  records = []; persistRecords(); renderList();
+  // 記録中（入力中）のデータも必ずクリア。壊れて残った場合でも確実に消せるようにする。
+  clearActiveSession();
+  if (typeof session !== 'undefined' && session) { try { endSession(); } catch(e) {} }
+  showToast('すべての記録を削除しました');
+}
+
+function buildExportData(filteredRecords, filteredOdo) {
+  return { records: filteredRecords, odoRecords: filteredOdo };
+}
+
+function exportTodayRecords() {
+  const today = new Date();
+  const yyyy = today.getFullYear();
+  const mm = String(today.getMonth() + 1).padStart(2, '0');
+  const dd = String(today.getDate()).padStart(2, '0');
+  const tStr = `${yyyy}-${mm}-${dd}`;
+  const todayRecords = records.filter(r => r.savedAt && r.savedAt.slice(0, 10) === tStr);
+  const todayOdo     = odoRecords.filter(r => r.date === tStr);
+  if (todayRecords.length === 0 && todayOdo.length === 0) {
+    showToast('今日の記録がありません');
+    return;
+  }
+  const data = buildExportData(todayRecords, todayOdo);
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `doko_records_${tStr}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast(`✅ ${todayRecords.length}件をエクスポートしました`);
+}
+
+function exportAllRecords() {
+  if (records.length === 0 && odoRecords.length === 0) {
+    showToast('記録がありません');
+    return;
+  }
+  const today = new Date();
+  const yyyy = today.getFullYear();
+  const mm = String(today.getMonth() + 1).padStart(2, '0');
+  const dd = String(today.getDate()).padStart(2, '0');
+  const data = buildExportData(records, odoRecords);
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `doko_records_all_${yyyy}${mm}${dd}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast(`✅ ${records.length}件をエクスポートしました`);
+}
+
+// ══════════════════════════════════════
+//  料金明細書印刷
+// ══════════════════════════════════════
+function printInvoice(id) {
+  const r = records.find(rec => rec.id === id);
+  if (!r) return;
+
+  const date = r.savedAt ? new Date(r.savedAt) : new Date();
+  const dateStr = `${date.getFullYear()}年${date.getMonth()+1}月${date.getDate()}日`;
+  const segs = r.segments || [];
+
+  // 区間ごとの明細行を生成
+  const detailRows = segs.map((s, i) => {
+    const bt = new Date(s.boardTime);
+    const at = new Date(s.alightTime);
+    const bStr = pad(bt.getHours()) + ':' + pad(bt.getMinutes());
+    const aStr = pad(at.getHours()) + ':' + pad(at.getMinutes());
+    const h = Math.floor(s.duration / 60), m = s.duration % 60;
+    const dStr = h > 0 ? `${h}時間${m > 0 ? m+'分' : ''}` : `${m}分`;
+
+    let label = '';
+    let locDetail = '';
+    if (s.serviceType === 'taxi') {
+      const vt = vehicleByVtype(s.vtype)?.name || '';
+      label = `福祉タクシー${vt ? '　' + vt : ''}`;
+      if (s.departure || s.destination) locDetail = `${s.departure || ''} → ${s.destination || ''}`;
+    } else if (s.serviceType === 'kyuen') {
+      label = '付添い';
+      if (s.place) locDetail = s.place;
+    } else {
+      label = '待機';
+      if (s.place) locDetail = s.place;
+    }
+
+    const extras = s.extrasAdded ? `<br><span style="font-size:11px;color:#555;">（介助料${s.vtype==='large'?'・ワゴン料':''}含む）</span>` : '';
+    const firstNote = (i === 0 && s.serviceType === 'taxi') ? `<br><span style="font-size:11px;color:#555;">（介助料${s.vtype==='large'?'・ワゴン料':''}含む）</span>` : '';
+
+    const tollNote = s.tollFee ? `<br><span style="font-size:11px;color:#555;">🛣️ 有料道路 ¥${s.tollFee.toLocaleString()}</span>` : '';
+    const totalPax = (s.paxMale||0) + (s.paxFemale||0);
+    const paxNote  = totalPax > 0 ? `<br><span style="font-size:11px;color:#555;">👤 男性${s.paxMale||0}名・女性${s.paxFemale||0}名</span>` : '';
+    const segTotal = s.fee + (s.tollFee || 0);
+
+    return `
+      <tr>
+        <td style="padding:9px 10px;border-bottom:1px solid #eee;font-size:14px;">${i+1}</td>
+        <td style="padding:9px 10px;border-bottom:1px solid #eee;font-size:14px;">
+          ${label}${firstNote}${extras && i > 0 ? extras : ''}${tollNote}${paxNote}
+          ${locDetail ? `<br><span style="font-size:12px;color:#777;">📍 ${escHtml(locDetail)}</span>` : ''}
+        </td>
+        <td style="padding:9px 10px;border-bottom:1px solid #eee;font-size:14px;white-space:nowrap;">${bStr}〜${aStr}<br><span style="font-size:12px;color:#777;">${dStr}</span></td>
+        <td style="padding:9px 10px;border-bottom:1px solid #eee;font-size:14px;text-align:right;font-weight:700;">¥${segTotal.toLocaleString()}</td>
+      </tr>`;
+  }).join('');
+
+  // 種別ごと合計（有料道路含む）
+  const taxiFee  = segs.filter(s => s.serviceType === 'taxi').reduce((a, s) => a + s.fee + (s.tollFee||0), 0);
+  const kyuenFee = segs.filter(s => s.serviceType === 'kyuen').reduce((a, s) => a + s.fee + (s.tollFee||0), 0);
+  const taikiFee = segs.filter(s => s.serviceType === 'taiki').reduce((a, s) => a + s.fee + (s.tollFee||0), 0);
+
+  const summaryRows = [
+    taxiFee  > 0 ? `<tr><td style="padding:8px 12px;font-size:14px;">福祉タクシー</td><td style="padding:8px 12px;font-size:14px;text-align:right;font-weight:700;">¥${taxiFee.toLocaleString()}</td></tr>` : '',
+    kyuenFee > 0 ? `<tr><td style="padding:8px 12px;font-size:14px;">付添い料</td><td style="padding:8px 12px;font-size:14px;text-align:right;font-weight:700;">¥${kyuenFee.toLocaleString()}</td></tr>` : '',
+    taikiFee > 0 ? `<tr><td style="padding:8px 12px;font-size:14px;">待機</td><td style="padding:8px 12px;font-size:14px;text-align:right;font-weight:700;">¥${taikiFee.toLocaleString()}</td></tr>` : '',
+  ].filter(Boolean).join('');
+
+  const bodyHtml = `
+  <h1 style="font-size:26px;font-weight:800;letter-spacing:4px;text-align:center;margin-bottom:6px;">料 金 明 細 書</h1>
+  <p style="text-align:center;font-size:13px;color:#888;margin-bottom:28px;">同行支援サービス</p>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;margin-bottom:24px;">
+    <div>
+      <div style="font-size:22px;font-weight:800;border-bottom:2px solid #212121;padding-bottom:4px;display:inline-block;margin-bottom:4px;">${escHtml(r.customer)} 様</div><br>
+      <div style="font-size:16px;color:#666;margin-top:8px;">${dateStr} の外出記録</div>
+    </div>
+    <div style="text-align:right;">
+      <div style="font-size:12px;color:#888;">発行日</div>
+      <div style="font-size:15px;font-weight:700;">${dateStr}</div>
+      ${r.staff ? `<div style="font-size:12px;color:#888;margin-top:10px;">担当スタッフ</div><div style="font-size:15px;font-weight:700;">${escHtml(r.staff)}</div>` : ''}
+    </div>
+  </div>
+
+  <div style="background:#00695c;color:white;border-radius:10px;padding:16px 20px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;">
+    <div style="font-size:14px;opacity:.85;">ご請求金額（税込）</div>
+    <div style="font-size:32px;font-weight:800;letter-spacing:-1px;">¥${r.fee.toLocaleString()}</div>
+  </div>
+
+  <div style="font-size:12px;font-weight:700;color:#888;letter-spacing:1px;margin-bottom:8px;margin-top:4px;">内訳サマリー</div>
+  <table style="width:100%;border-collapse:collapse;margin-bottom:24px;background:#f8fffe;border-radius:8px;overflow:hidden;border:1px solid #b2dfdb;">
+    <tbody>
+      ${summaryRows}
+      <tr style="background:#e0f2f1;">
+        <td style="padding:10px 12px;font-size:15px;font-weight:800;">合計</td>
+        <td style="padding:10px 12px;font-size:15px;font-weight:800;text-align:right;color:#00695c;">¥${r.fee.toLocaleString()}</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div style="font-size:12px;font-weight:700;color:#888;letter-spacing:1px;margin-bottom:8px;margin-top:4px;">区間明細</div>
+  <table style="width:100%;border-collapse:collapse;margin-bottom:20px;">
+    <thead>
+      <tr style="background:#f5f5f5;">
+        <th style="padding:10px;font-size:12px;font-weight:700;color:#555;text-align:left;border-bottom:2px solid #ddd;width:36px;">#</th>
+        <th style="padding:10px;font-size:12px;font-weight:700;color:#555;text-align:left;border-bottom:2px solid #ddd;">内容</th>
+        <th style="padding:10px;font-size:12px;font-weight:700;color:#555;text-align:left;border-bottom:2px solid #ddd;width:130px;">時刻 / 時間</th>
+        <th style="padding:10px;font-size:12px;font-weight:700;color:#555;text-align:right;border-bottom:2px solid #ddd;width:90px;">金額</th>
+      </tr>
+    </thead>
+    <tbody>${detailRows}</tbody>
+  </table>
+
+  ${r.memo ? `<div style="background:#f9f9f9;border-left:3px solid #00897b;padding:10px 14px;border-radius:0 6px 6px 0;font-size:13px;color:#444;margin-bottom:24px;">📝 ${escHtml(r.memo)}</div>` : ''}
+
+  <div style="text-align:center;font-size:12px;color:#aaa;margin-top:32px;border-top:1px solid #eee;padding-top:16px;">
+    ゆるりクロコ 同行支援サービス
+  </div>`;
+
+  document.getElementById('invoiceBody').innerHTML = bodyHtml;
+  const overlay = document.getElementById('invoiceOverlay');
+  overlay.style.display = 'block';
+  overlay.scrollTop = 0;
+}
+
+function closeInvoice() {
+  document.getElementById('invoiceOverlay').style.display = 'none';
+  document.getElementById('invoiceBody').innerHTML = '';
+}
+
+// ══════════════════════════════════════
+//  Settings
+// ══════════════════════════════════════
+function setDefaultVtype(vtype) {
+  settings.defaultVtype = vtype;
+  document.getElementById('set-vtype-large').className = 'vtype-btn' + (vtype === 'large' ? ' sel' : '');
+  document.getElementById('set-vtype-small').className = 'vtype-btn' + (vtype === 'small' ? ' sel' : '');
+  document.getElementById('set-vtype-every').className = 'vtype-btn' + (vtype === 'every' ? ' sel' : '');
+}
+function renderSettingsUI() {
+  setDefaultVtype(settings.defaultVtype || 'large');
+}
+function saveSettingsUI() {
+  persistSettings();
+  showToast('✅ 設定を保存しました');
+}
+
+// ══════════════════════════════════════
+//  Helpers
+// ══════════════════════════════════════
+function pad(n) { return String(n).padStart(2, '0'); }
+function escHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function formatDateLabel(d) {
+  try {
+    const dt = new Date(d + 'T00:00:00');
+    return `${dt.getFullYear()}年${dt.getMonth()+1}月${dt.getDate()}日（${'日月火水木金土'[dt.getDay()]}）`;
+  } catch(e) { return d; }
+}
+
+// toastTimer は上部（pendingAlight 付近）で宣言済み
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+}
+</script>
+<script>
+document.addEventListener('focusin', e => {
+  if (e.target.matches('input, textarea, select')) document.body.classList.add('typing');
+});
+document.addEventListener('focusout', () => document.body.classList.remove('typing'));
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js');
+  });
+}
+</script>
+
+<!-- 基本情報編集モーダル -->
+<div class="confirm-overlay" id="sessionEditOverlay">
+  <div class="confirm-sheet">
+    <div class="cs-handle"></div>
+    <div class="cs-title">✏️ 基本情報を編集</div>
+    <div class="form-group">
+      <label>お客様名</label>
+      <input type="text" id="se-customerName" placeholder="例：山田 太郎">
+    </div>
+    <div class="form-group">
+      <label>担当スタッフ名</label>
+      <select id="se-staffName">
+        <option value="">（選択してください）</option>
+        <option value="熊木志津乃">熊木志津乃</option>
+        <option value="井上美季子">井上美季子</option>
+        <option value="熊木伸一">熊木伸一</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>乗車人数</label>
+      <div style="display:flex;gap:16px;align-items:center;">
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span style="font-size:13px;font-weight:700;color:var(--text-sub);">男性</span>
+          <button type="button" onclick="seChangePax('male',-1)" style="width:30px;height:30px;border-radius:50%;border:1.5px solid var(--border);background:#f5f5f5;font-size:16px;cursor:pointer;">－</button>
+          <span id="se-paxMaleVal" style="font-size:18px;font-weight:800;min-width:24px;text-align:center;">0</span>
+          <button type="button" onclick="seChangePax('male',1)"  style="width:30px;height:30px;border-radius:50%;border:1.5px solid var(--border);background:#f5f5f5;font-size:16px;cursor:pointer;">＋</button>
+          <span style="font-size:12px;color:var(--text-sub);">名</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span style="font-size:13px;font-weight:700;color:var(--text-sub);">女性</span>
+          <button type="button" onclick="seChangePax('female',-1)" style="width:30px;height:30px;border-radius:50%;border:1.5px solid var(--border);background:#f5f5f5;font-size:16px;cursor:pointer;">－</button>
+          <span id="se-paxFemaleVal" style="font-size:18px;font-weight:800;min-width:24px;text-align:center;">0</span>
+          <button type="button" onclick="seChangePax('female',1)"  style="width:30px;height:30px;border-radius:50%;border:1.5px solid var(--border);background:#f5f5f5;font-size:16px;cursor:pointer;">＋</button>
+          <span style="font-size:12px;color:var(--text-sub);">名</span>
+        </div>
+      </div>
+    </div>
+    <div class="form-group">
+      <label>障害者割引</label>
+      <button type="button" id="se-btn-disability" onclick="seToggleDisability()"
+        style="width:100%;padding:11px 14px;border-radius:8px;border:2px solid var(--border);
+        background:white;font-size:14px;font-weight:700;cursor:pointer;color:var(--text-sub);
+        text-align:left;transition:background .15s,border-color .15s,color .15s;">
+        ♿ 障害者割引　なし
+      </button>
+    </div>
+    <div class="form-group">
+      <label>メモ・備考</label>
+      <textarea id="se-memo" placeholder="全体的なメモ" style="height:60px;"></textarea>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
+      <button class="btn" style="background:var(--danger-bg);color:var(--danger);" onclick="closeSessionEdit()">キャンセル</button>
+      <button class="btn btn-primary" onclick="saveSessionEdit()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- 区間編集モーダル -->
+<div class="confirm-overlay" id="segEditOverlay">
+  <div class="confirm-sheet">
+    <div class="cs-handle"></div>
+    <div class="cs-title" id="se-modal-title">✏️ 区間を編集</div>
+    <div id="se-insert-hint" style="display:none;font-size:12px;color:var(--primary);background:var(--primary-light);border-radius:6px;padding:6px 10px;margin-bottom:10px;"></div>
+
+    <div style="margin-bottom:12px;">
+      <label style="font-size:12px;font-weight:700;color:var(--text-sub);margin-bottom:6px;display:block;">サービス種別</label>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="cs-vtype-btn" id="se-btn-taxi"  onclick="seSelectType('taxi')">🚗 福祉タクシー</button>
+        <button class="cs-vtype-btn" id="se-btn-kyuen" onclick="seSelectType('kyuen')">🦮 付添い</button>
+        <button class="cs-vtype-btn" id="se-btn-taiki" onclick="seSelectType('taiki')">⏳ 待機</button>
+      </div>
+    </div>
+
+    <div id="se-vtype-row" style="margin-bottom:12px;">
+      <label style="font-size:12px;font-weight:700;color:var(--text-sub);margin-bottom:6px;display:block;">車種</label>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="cs-vtype-btn" id="se-vtype-large" onclick="seSelectVtype('large')">ヴェルファイア</button>
+        <button class="cs-vtype-btn" id="se-vtype-small" onclick="seSelectVtype('small')">タント</button>
+        <button class="cs-vtype-btn" id="se-vtype-every" onclick="seSelectVtype('every')">エブリィワゴン</button>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:12px;margin-bottom:12px;">
+      <div style="flex:1;">
+        <label style="font-size:12px;font-weight:700;color:var(--text-sub);margin-bottom:5px;display:block;">乗車時刻</label>
+        <div style="display:flex;gap:4px;align-items:center;">
+          <input type="number" id="se-bh" min="0" max="23" oninput="seRecalcFee()" style="width:52px;text-align:center;"> 時
+          <input type="number" id="se-bm" min="0" max="59" oninput="seRecalcFee()" style="width:52px;text-align:center;"> 分
+        </div>
+      </div>
+      <div style="flex:1;">
+        <label style="font-size:12px;font-weight:700;color:var(--text-sub);margin-bottom:5px;display:block;">下車時刻</label>
+        <div style="display:flex;gap:4px;align-items:center;">
+          <input type="number" id="se-ah" min="0" max="23" oninput="seRecalcFee()" style="width:52px;text-align:center;"> 時
+          <input type="number" id="se-am" min="0" max="59" oninput="seRecalcFee()" style="width:52px;text-align:center;"> 分
+        </div>
+      </div>
+    </div>
+
+    <div id="se-route-row" style="margin-bottom:12px;">
+      <label style="font-size:12px;font-weight:700;color:var(--text-sub);margin-bottom:5px;display:block;">移動区間</label>
+      <div class="route-row">
+        <input type="text" id="se-departure" placeholder="出発地">
+        <span class="route-arrow">→</span>
+        <input type="text" id="se-destination" placeholder="目的地">
+      </div>
+    </div>
+    <div id="se-place-row" style="margin-bottom:12px;display:none;">
+      <label style="font-size:12px;font-weight:700;color:var(--text-sub);margin-bottom:5px;display:block;">場所</label>
+      <input type="text" id="se-place" placeholder="例：自宅、デニーズ">
+    </div>
+
+    <div style="margin-bottom:16px;">
+      <label style="font-size:12px;font-weight:700;color:var(--text-sub);margin-bottom:5px;display:block;">料金</label>
+      <div class="cs-fee-input-wrap"><span class="yen">¥</span><input type="number" id="se-fee" min="0" step="10"></div>
+    </div>
+
+    <div id="se-toll-row" style="margin-bottom:16px;">
+      <label style="font-size:12px;font-weight:700;color:var(--text-sub);margin-bottom:5px;display:block;">🛣️ 有料道路料金（ETCなど・実費）</label>
+      <div class="cs-fee-input-wrap"><span class="yen">¥</span><input type="number" id="se-toll" min="0" step="10" value="0"></div>
+    </div>
+
+    <button class="cs-confirm-btn" onclick="saveSegEdit()">✅ 保存する</button>
+    <button onclick="document.getElementById('segEditOverlay').classList.remove('show')"
+      style="display:block;width:100%;padding:12px;margin-top:8px;background:none;border:1.5px solid var(--border);border-radius:10px;font-size:15px;font-weight:600;cursor:pointer;color:var(--text-sub);">
+      キャンセル
+    </button>
+  </div>
+</div>
+
+<!-- 料金明細書オーバーレイ -->
+<div id="invoiceOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:500;overflow-y:auto;">
+  <div id="invoiceContent" style="background:#fff;max-width:720px;margin:20px auto;border-radius:12px;padding:32px 40px;position:relative;">
+    <div class="inv-no-print" style="text-align:center;margin-bottom:20px;">
+      <button onclick="window.print()" style="background:#00897b;color:white;border:none;padding:12px 32px;border-radius:8px;font-size:16px;font-weight:700;cursor:pointer;">🖨️ 印刷する</button>
+      <button onclick="closeInvoice()" style="background:#f5f5f5;color:#333;border:none;padding:12px 24px;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer;margin-left:8px;">✕ 閉じる</button>
+    </div>
+    <div id="invoiceBody"></div>
+  </div>
+</div>
+<!-- 横向き専用オーバーレイ -->
+<div id="landscape-overlay">
+  <div id="ls-top">
+    <span id="ls-label">🚗 福祉タクシー</span>
+    <span id="ls-customer"></span>
+    <span id="ls-clock">00:00:00</span>
+  </div>
+  <div id="ls-fare">¥0</div>
+  <div id="ls-fare-label">現在の料金（目安）</div>
+  <div id="ls-elapsed-row">
+    <span id="ls-elapsed-label">経過時間</span>
+    <span id="ls-elapsed">00:00</span>
+    <span id="ls-board-info"></span>
+  </div>
+  <div id="ls-btn-area">
+    <button id="ls-alight-btn" onclick="doAlightTime()">🚪 下車する</button>
+  </div>
+  <div id="ls-idle-msg">乗車ボタンを押してください</div>
+  <div id="ls-idle-controls">
+    <div id="ls-stype-row">
+      <div id="ls-btn-taxi"  class="ls-stype-btn ls-sel-taxi" ontouchend="lsSelectStype('taxi')">🚐 タクシー</div>
+      <div id="ls-btn-kyuen" class="ls-stype-btn"             ontouchend="lsSelectStype('kyuen')">🦮 付添い</div>
+      <div id="ls-btn-taiki" class="ls-stype-btn"             ontouchend="lsSelectStype('taiki')">⏳ 待機</div>
+    </div>
+    <div id="ls-board-btn" ontouchend="doBoardTime()">🚐 乗車する</div>
+    <div id="ls-complete-btn" ontouchend="event.preventDefault();completeSession()">💾 完了・保存</div>
+  </div>
+</div>
+</body>
+</html>
