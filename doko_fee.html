@@ -134,7 +134,7 @@
     .stype-btn.sel-taiki { border-color: var(--taiki); background: var(--taiki-bg); color: var(--taiki); }
 
     /* ── Vehicle type pills ── */
-    .vtype-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .vtype-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
     .vtype-btn {
       padding: 10px 8px; border: 2px solid var(--border);
       border-radius: 8px; background: white;
@@ -265,7 +265,7 @@
     /* vehicle select inside sheet */
     .cs-vtype { margin-bottom: 14px; }
     .cs-vtype label { font-size: 12px; font-weight: 700; color: var(--text-sub); margin-bottom: 6px; }
-    .cs-vtype-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .cs-vtype-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
     .cs-vtype-btn {
       padding: 11px 8px; border: 2px solid var(--border);
       border-radius: 8px; background: white;
@@ -616,12 +616,15 @@
           <!-- 車種選択（タクシー時のみ） -->
           <div id="rp-vtype-row" style="display:none;margin-bottom:12px;">
             <label style="font-size:12px;font-weight:700;color:var(--text-sub);margin-bottom:6px;display:block;">車種</label>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
               <button type="button" class="cs-vtype-btn" id="rp-vtype-large" onclick="rpSelectVtype('large')">
                 <span class="icon">&#128656;</span>大型（ワゴン）
               </button>
               <button type="button" class="cs-vtype-btn" id="rp-vtype-small" onclick="rpSelectVtype('small')">
                 <span class="icon">&#128663;</span>小型
+              </button>
+              <button type="button" class="cs-vtype-btn" id="rp-vtype-every" onclick="rpSelectVtype('every')">
+                <span class="icon">&#128667;</span>エブリィワゴン
               </button>
             </div>
           </div>
@@ -698,6 +701,9 @@
           </button>
           <button class="vtype-btn" id="m-vtype-small" onclick="mSelectVtype('small')">
             <span class="icon">&#128663;</span>小型
+          </button>
+          <button class="vtype-btn" id="m-vtype-every" onclick="mSelectVtype('every')">
+            <span class="icon">&#128667;</span>エブリィワゴン
           </button>
         </div>
       </div>
@@ -916,6 +922,9 @@
         <button class="vtype-btn" id="set-vtype-small" onclick="setDefaultVtype('small')">
           <span class="icon">&#128663;</span>小型
         </button>
+        <button class="vtype-btn" id="set-vtype-every" onclick="setDefaultVtype('every')">
+          <span class="icon">&#128667;</span>エブリィワゴン
+        </button>
       </div>
       <p style="font-size:12px;color:var(--text-sub);margin-top:10px;">
         記録開始時のデフォルト車種として使われます
@@ -1058,6 +1067,9 @@
         </button>
         <button class="cs-vtype-btn" id="cs-vtype-small" onclick="csSelectVtype('small')">
           <span class="icon">&#128663;</span>小型
+        </button>
+        <button class="cs-vtype-btn" id="cs-vtype-every" onclick="csSelectVtype('every')">
+          <span class="icon">&#128667;</span>エブリィワゴン
         </button>
       </div>
     </div>
@@ -1511,7 +1523,7 @@ function closeOcrModal() {
 /**
  * タクシー料金計算
  * @param {number} minutes - 乗車時間（分）
- * @param {'large'|'small'} vtype - 車種
+ * @param {'large'|'small'|'every'} vtype - 車種（'every'=エブリィワゴンは料金面では'small'と同じ扱い）
  * @param {boolean} addExtras - 介助料・ワゴン料を加算するか（初回・最終回）
  * @returns {{ fee:number, breakdown:string[], farePart:number, extrasPart:number }}
  */
@@ -1830,6 +1842,7 @@ function rpSelectVtype(vtype) {
 function rpUpdateVtypeUI() {
   document.getElementById('rp-vtype-large').className = 'cs-vtype-btn' + (rpVtype === 'large' ? ' sel' : '');
   document.getElementById('rp-vtype-small').className = 'cs-vtype-btn' + (rpVtype === 'small' ? ' sel' : '');
+  document.getElementById('rp-vtype-every').className = 'cs-vtype-btn' + (rpVtype === 'every' ? ' sel' : '');
 }
 
 function toggleDisabilityDiscount() {
@@ -1852,6 +1865,7 @@ function csSelectVtype(vtype) {
   csVtype = vtype;
   document.getElementById('cs-vtype-large').className = 'cs-vtype-btn' + (vtype === 'large' ? ' sel' : '');
   document.getElementById('cs-vtype-small').className = 'cs-vtype-btn' + (vtype === 'small' ? ' sel' : '');
+  document.getElementById('cs-vtype-every').className = 'cs-vtype-btn' + (vtype === 'every' ? ' sel' : '');
   if (!feeManuallyEdited) updateConfirmBreakdown();
 }
 
@@ -1981,7 +1995,7 @@ function renderSegments() {
     const dStr   = h > 0 ? h + '時間' + (m > 0 ? m + '分' : '') : m + '分';
     const bClass = seg.serviceType === 'taxi' ? 'badge-taxi' : seg.serviceType === 'kyuen' ? 'badge-kyuen' : 'badge-taiki';
     const bLabel = seg.serviceType === 'taxi' ? '福祉タクシー' : seg.serviceType === 'kyuen' ? '付添い' : '待機';
-    const vtypeStr = seg.vtype === 'large' ? '大型' : seg.vtype === 'small' ? '小型' : '';
+    const vtypeStr = seg.vtype === 'large' ? '大型' : seg.vtype === 'small' ? '小型' : seg.vtype === 'every' ? 'エブリィワゴン' : '';
     const isTaxiSeg = seg.serviceType === 'taxi';
     const locStr = isTaxiSeg
       ? (seg.departure || seg.destination ? escHtml((seg.departure||'') + ' → ' + (seg.destination||'')) : '')
@@ -2156,6 +2170,7 @@ function mSelectVtype(vtype) {
   mVtype = vtype;
   document.getElementById('m-vtype-large').className = 'vtype-btn' + (vtype === 'large' ? ' sel' : '');
   document.getElementById('m-vtype-small').className = 'vtype-btn' + (vtype === 'small' ? ' sel' : '');
+  document.getElementById('m-vtype-every').className = 'vtype-btn' + (vtype === 'every' ? ' sel' : '');
   mAutoCalc();
 }
 
@@ -2344,7 +2359,7 @@ function buildRecordCard(r) {
       const sh = Math.floor(s.duration / 60), sm = s.duration % 60;
       const sdStr = sh > 0 ? sh + '時間' + (sm > 0 ? sm + '分' : '') : sm + '分';
       const icon  = s.serviceType === 'taxi' ? '🚗' : s.serviceType === 'kyuen' ? '🦮' : '⏳';
-      const vt    = s.vtype === 'large' ? '大型' : s.vtype === 'small' ? '小型' : '';
+      const vt    = s.vtype === 'large' ? '大型' : s.vtype === 'small' ? '小型' : s.vtype === 'every' ? 'エブリィワゴン' : '';
       const locS  = s.serviceType === 'taxi'
         ? ((s.departure||s.destination) ? ` ${escHtml(s.departure||'')} → ${escHtml(s.destination||'')}` : '')
         : (s.place ? ` 📍${escHtml(s.place)}` : '');
@@ -2619,6 +2634,7 @@ function seSelectVtype(v) {
 function seUpdateVtypeUI() {
   document.getElementById('se-vtype-large').className = 'cs-vtype-btn' + (seVtype === 'large' ? ' sel' : '');
   document.getElementById('se-vtype-small').className = 'cs-vtype-btn' + (seVtype === 'small' ? ' sel' : '');
+  document.getElementById('se-vtype-every').className = 'cs-vtype-btn' + (seVtype === 'every' ? ' sel' : '');
 }
 
 function saveSegEdit() {
@@ -2792,7 +2808,7 @@ function printInvoice(id) {
     let label = '';
     let locDetail = '';
     if (s.serviceType === 'taxi') {
-      const vt = s.vtype === 'large' ? '大型（ワゴン）' : s.vtype === 'small' ? '小型' : '';
+      const vt = s.vtype === 'large' ? '大型（ワゴン）' : s.vtype === 'small' ? '小型' : s.vtype === 'every' ? 'エブリィワゴン' : '';
       label = `福祉タクシー${vt ? '　' + vt : ''}`;
       if (s.departure || s.destination) locDetail = `${s.departure || ''} → ${s.destination || ''}`;
     } else if (s.serviceType === 'kyuen') {
@@ -2903,6 +2919,7 @@ function setDefaultVtype(vtype) {
   settings.defaultVtype = vtype;
   document.getElementById('set-vtype-large').className = 'vtype-btn' + (vtype === 'large' ? ' sel' : '');
   document.getElementById('set-vtype-small').className = 'vtype-btn' + (vtype === 'small' ? ' sel' : '');
+  document.getElementById('set-vtype-every').className = 'vtype-btn' + (vtype === 'every' ? ' sel' : '');
 }
 function renderSettingsUI() {
   setDefaultVtype(settings.defaultVtype || 'large');
@@ -2961,9 +2978,10 @@ if ('serviceWorker' in navigator) {
 
     <div id="se-vtype-row" style="margin-bottom:12px;">
       <label style="font-size:12px;font-weight:700;color:var(--text-sub);margin-bottom:6px;display:block;">車種</label>
-      <div style="display:flex;gap:8px;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button class="cs-vtype-btn" id="se-vtype-large" onclick="seSelectVtype('large')">大型（ワゴン）</button>
         <button class="cs-vtype-btn" id="se-vtype-small" onclick="seSelectVtype('small')">小型</button>
+        <button class="cs-vtype-btn" id="se-vtype-every" onclick="seSelectVtype('every')">エブリィワゴン</button>
       </div>
     </div>
 
