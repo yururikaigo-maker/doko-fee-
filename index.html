@@ -561,7 +561,7 @@
 <header class="app-header" style="position:relative;">
   <h1>&#128657; サービス料金計算</h1>
   <p>福祉タクシー ／ 付添い ／ 待機</p>
-  <span class="app-version">v2026.12.01-2</span>
+  <span class="app-version">v2026.12.02-1</span>
 </header>
 
 <nav class="tab-nav">
@@ -1354,6 +1354,13 @@ function sheetVehicleInfo(date, segments) {
     travelKm:   (odo && odo.arriveKm != null && odo.departKm != null)
                   ? odo.arriveKm - odo.departKm : '',
   };
+}
+
+// 種別ごとの売上（有料道路はタクシーに含む）。3つの合計は記録の合計料金と一致する
+function feeBreakdown(segments) {
+  const sum = type => (segments || []).filter(s => s.serviceType === type)
+    .reduce((a, s) => a + (s.fee || 0) + (s.tollFee || 0), 0);
+  return { taxiFee: sum('taxi'), kyuenFee: sum('kyuen'), taikiFee: sum('taiki') };
 }
 
 function sendToSheet(data) {
@@ -2517,6 +2524,7 @@ function completeSession() {
     fee:        record.fee         || 0,
     memo:       record.memo        || '',
     ...vi,
+    ...feeBreakdown(record.segments),
   });
 
   showToast('✅ 保存しました（' + session.segments.length + '区間）');
@@ -2818,6 +2826,7 @@ function mDoSave() {
     fee:        record.fee         || 0,
     memo:       record.memo        || '',
     ...viM,
+    ...feeBreakdown(record.segments),
   });
   showToast('✅ 保存しました（日報シートにも送信）');
 
@@ -3388,10 +3397,7 @@ function printInvoice(id) {
       </tr>`;
   }).join('');
 
-  // 種別ごと合計（有料道路含む）
-  const taxiFee  = segs.filter(s => s.serviceType === 'taxi').reduce((a, s) => a + s.fee + (s.tollFee||0), 0);
-  const kyuenFee = segs.filter(s => s.serviceType === 'kyuen').reduce((a, s) => a + s.fee + (s.tollFee||0), 0);
-  const taikiFee = segs.filter(s => s.serviceType === 'taiki').reduce((a, s) => a + s.fee + (s.tollFee||0), 0);
+  const { taxiFee, kyuenFee, taikiFee } = feeBreakdown(segs);
 
   const summaryRows = [
     taxiFee  > 0 ? `<tr><td style="padding:8px 12px;font-size:14px;">福祉タクシー</td><td style="padding:8px 12px;font-size:14px;text-align:right;font-weight:700;">¥${taxiFee.toLocaleString()}</td></tr>` : '',
