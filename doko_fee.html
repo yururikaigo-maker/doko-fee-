@@ -973,6 +973,8 @@
       </p>
       <button class="btn btn-primary" onclick="exportTodayRecords()">&#128229; 今日の記録をエクスポート</button>
       <button class="btn btn-primary" onclick="exportAllRecords()" style="margin-top:8px;background:#546e7a;">&#128229; すべての記録をエクスポート</button>
+      <button class="btn btn-primary" onclick="document.getElementById('importFileInput').click()" style="margin-top:8px;background:#00695c;">&#128228; バックアップから復元する</button>
+      <input type="file" id="importFileInput" accept="application/json" style="display:none;" onchange="importRecords(event)">
     </div>
 
     <div class="card">
@@ -2769,6 +2771,51 @@ function exportAllRecords() {
   a.click();
   URL.revokeObjectURL(url);
   showToast(`✅ ${records.length}件をエクスポートしました`);
+}
+
+/**
+ * エクスポートしたJSONファイルから記録を復元する（既にある記録と重複しないものだけ追加）
+ */
+function importRecords(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      const importedRecords = Array.isArray(data.records) ? data.records : [];
+      const importedOdo = Array.isArray(data.odoRecords) ? data.odoRecords : [];
+      if (importedRecords.length === 0 && importedOdo.length === 0) {
+        showToast('ファイルの中に記録が見つかりませんでした');
+        return;
+      }
+      const ok = confirm(`${importedRecords.length}件の記録を読み込みます。今ある記録と重複しないものだけ追加します。よろしいですか？`);
+      if (!ok) return;
+
+      const existingIds = new Set(records.map(r => r.id));
+      let added = 0;
+      importedRecords.forEach(r => {
+        if (!existingIds.has(r.id)) { records.push(r); existingIds.add(r.id); added++; }
+      });
+
+      const existingOdoKeys = new Set(odoRecords.map(r => r.date + '_' + (r.vehicle || 'vellfire')));
+      let addedOdo = 0;
+      importedOdo.forEach(r => {
+        const key = r.date + '_' + (r.vehicle || 'vellfire');
+        if (!existingOdoKeys.has(key)) { odoRecords.push(r); existingOdoKeys.add(key); addedOdo++; }
+      });
+
+      persistRecords();
+      persistOdo();
+      renderList();
+      renderOdoTab();
+      showToast(`✅ ${added}件の記録と${addedOdo}件の出退庫記録を復元しました`);
+    } catch (err) {
+      showToast('ファイルの読み込みに失敗しました');
+    }
+    event.target.value = '';
+  };
+  reader.readAsText(file);
 }
 
 // ══════════════════════════════════════
