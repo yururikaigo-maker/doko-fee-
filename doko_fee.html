@@ -1171,6 +1171,7 @@
 // ══════════════════════════════════════
 let settings = { defaultVtype: 'large' };
 let records  = [];
+let currentInvoiceRecord = null;
 
 let setupServiceType = null;
 let session          = null;
@@ -2791,6 +2792,7 @@ function exportAllRecords() {
 function printInvoice(id) {
   const r = records.find(rec => rec.id === id);
   if (!r) return;
+  currentInvoiceRecord = r;
 
   const date = r.savedAt ? new Date(r.savedAt) : new Date();
   const dateStr = `${date.getFullYear()}年${date.getMonth()+1}月${date.getDate()}日`;
@@ -2910,6 +2912,63 @@ function printInvoice(id) {
 function closeInvoice() {
   document.getElementById('invoiceOverlay').style.display = 'none';
   document.getElementById('invoiceBody').innerHTML = '';
+}
+
+/**
+ * 明細を文字だけの文章にする（共有用）
+ */
+function buildInvoiceText(r) {
+  if (!r) return '';
+  const date = r.savedAt ? new Date(r.savedAt) : new Date();
+  const dateStr = `${date.getFullYear()}年${date.getMonth()+1}月${date.getDate()}日`;
+  const segs = r.segments || [];
+  const lines = [];
+  lines.push('料金明細書');
+  lines.push(`${r.customer || ''} 様`);
+  lines.push(`${dateStr} の外出記録`);
+  if (r.staff) lines.push(`担当スタッフ：${r.staff}`);
+  lines.push('');
+  segs.forEach((s, i) => {
+    const bt = new Date(s.boardTime);
+    const at = new Date(s.alightTime);
+    const bStr = pad(bt.getHours()) + ':' + pad(bt.getMinutes());
+    const aStr = pad(at.getHours()) + ':' + pad(at.getMinutes());
+    let label;
+    if (s.serviceType === 'taxi') {
+      const vt = s.vtype === 'large' ? '大型（ワゴン）' : s.vtype === 'small' ? '小型' : '';
+      label = `福祉タクシー${vt ? '　' + vt : ''}`;
+    } else if (s.serviceType === 'kyuen') {
+      label = '付添い';
+    } else {
+      label = '待機';
+    }
+    const segTotal = s.fee + (s.tollFee || 0);
+    lines.push(`${i + 1}. ${label}　${bStr}〜${aStr}　¥${segTotal.toLocaleString()}`);
+  });
+  lines.push('');
+  lines.push(`合計　¥${(r.fee || 0).toLocaleString()}`);
+  if (r.memo) { lines.push(''); lines.push(`メモ：${r.memo}`); }
+  lines.push('');
+  lines.push('ゆるりクロコ 同行支援サービス');
+  return lines.join('\n');
+}
+
+/**
+ * ホーム画面に追加したアプリ（スタンドアロン）では window.print() が反応しないため、
+ * その場合は共有シート（そこから印刷も選べる）にフォールバックする
+ */
+function shareOrPrintInvoice() {
+  const isStandalone = window.navigator.standalone === true ||
+    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  if (isStandalone) {
+    if (navigator.share) {
+      navigator.share({ title: '料金明細書', text: buildInvoiceText(currentInvoiceRecord) }).catch(() => {});
+    } else {
+      showToast('この画面からは印刷できません。Safariで開いて印刷してください');
+    }
+  } else {
+    window.print();
+  }
 }
 
 // ══════════════════════════════════════
@@ -3032,7 +3091,7 @@ if ('serviceWorker' in navigator) {
 <div id="invoiceOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:500;overflow-y:auto;">
   <div id="invoiceContent" style="background:#fff;max-width:720px;margin:20px auto;border-radius:12px;padding:32px 40px;position:relative;">
     <div class="inv-no-print" style="text-align:center;margin-bottom:20px;">
-      <button onclick="window.print()" style="background:#00897b;color:white;border:none;padding:12px 32px;border-radius:8px;font-size:16px;font-weight:700;cursor:pointer;">🖨️ 印刷する</button>
+      <button onclick="shareOrPrintInvoice()" style="background:#00897b;color:white;border:none;padding:12px 32px;border-radius:8px;font-size:16px;font-weight:700;cursor:pointer;">🖨️ 印刷する</button>
       <button onclick="closeInvoice()" style="background:#f5f5f5;color:#333;border:none;padding:12px 24px;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer;margin-left:8px;">✕ 閉じる</button>
     </div>
     <div id="invoiceBody"></div>
