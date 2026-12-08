@@ -2987,6 +2987,31 @@ function buildInvoiceText(r) {
 }
 
 /**
+ * invoiceBody は画面の幅（スマホの狭い画面）のまま描画されているため、
+ * そのまま画像化すると「内容」列が極端に狭くなり、文字が1文字ずつ縦に折り返されて
+ * 見た目が崩れ・縦に長くなりすぎてしまう。
+ * 画面外に十分広い幅（680px）でクローンを作ってから画像化することで、
+ * パソコン表示時と同じ、きれいなレイアウトのまま画像化する。
+ */
+async function captureInvoiceCanvas() {
+  const source = document.getElementById('invoiceBody');
+  const clone = document.createElement('div');
+  clone.style.position = 'fixed';
+  clone.style.left = '-99999px';
+  clone.style.top = '0';
+  clone.style.width = '680px';
+  clone.style.background = '#ffffff';
+  clone.style.padding = '32px 40px';
+  clone.innerHTML = source.innerHTML;
+  document.body.appendChild(clone);
+  try {
+    return await html2canvas(clone, { backgroundColor: '#ffffff', scale: 2, width: 680, windowWidth: 680 });
+  } finally {
+    document.body.removeChild(clone);
+  }
+}
+
+/**
  * ホーム画面に追加したアプリ（スタンドアロン）では window.print() が反応しないため、
  * その場合は明細を画像にして共有シート（そこから印刷も選べる）にフォールバックする
  */
@@ -3000,8 +3025,7 @@ async function shareOrPrintInvoice() {
 
   if (navigator.share && window.html2canvas && window.jspdf) {
     try {
-      const target = document.getElementById('invoiceBody');
-      const canvas = await html2canvas(target, { backgroundColor: '#ffffff', scale: 2 });
+      const canvas = await captureInvoiceCanvas();
       const { jsPDF } = window.jspdf;
       const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
       const pageW = pdf.internal.pageSize.getWidth();
@@ -3039,8 +3063,7 @@ async function shareOrPrintInvoice() {
 
   if (navigator.share && window.html2canvas) {
     try {
-      const target = document.getElementById('invoiceBody');
-      const canvas = await html2canvas(target, { backgroundColor: '#ffffff', scale: 2 });
+      const canvas = await captureInvoiceCanvas();
       const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
       if (blob) {
         const customer = (currentInvoiceRecord && currentInvoiceRecord.customer) || '明細';
