@@ -3030,24 +3030,37 @@ async function shareOrPrintInvoice() {
       const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
       const pageW = pdf.internal.pageSize.getWidth();
       const pageH = pdf.internal.pageSize.getHeight();
-      const imgW = pageW;
-      const pageHeightPx = Math.floor((pageH * canvas.width) / imgW);
-      let renderedH = 0;
-      let pageIndex = 0;
-      while (renderedH < canvas.height) {
-        const sliceH = Math.min(pageHeightPx, canvas.height - renderedH);
-        const pageCanvas = document.createElement('canvas');
-        pageCanvas.width = canvas.width;
-        pageCanvas.height = sliceH;
-        const ctx = pageCanvas.getContext('2d');
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
-        ctx.drawImage(canvas, 0, renderedH, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
-        const sliceImgH = (sliceH * imgW) / canvas.width;
-        if (pageIndex > 0) pdf.addPage();
-        pdf.addImage(pageCanvas.toDataURL('image/png'), 'PNG', 0, 0, imgW, sliceImgH);
-        renderedH += sliceH;
-        pageIndex++;
+      // 等倍で1ページに入るなら等倍、少しはみ出す程度なら縮小して1枚に収める。
+      // それでも収まらないほど長い場合だけ、通常サイズのまま複数ページに分ける。
+      const naturalImgH = (canvas.height * pageW) / canvas.width;
+      const minScale = 0.5;
+      const fitScale = pageH / naturalImgH;
+      if (fitScale >= minScale) {
+        const scale = Math.min(1, fitScale);
+        const imgW = pageW * scale;
+        const imgH = naturalImgH * scale;
+        const x = (pageW - imgW) / 2;
+        pdf.addImage(canvas.toDataURL('image/png'), 'PNG', x, 0, imgW, imgH);
+      } else {
+        const imgW = pageW;
+        const pageHeightPx = Math.floor((pageH * canvas.width) / imgW);
+        let renderedH = 0;
+        let pageIndex = 0;
+        while (renderedH < canvas.height) {
+          const sliceH = Math.min(pageHeightPx, canvas.height - renderedH);
+          const pageCanvas = document.createElement('canvas');
+          pageCanvas.width = canvas.width;
+          pageCanvas.height = sliceH;
+          const ctx = pageCanvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
+          ctx.drawImage(canvas, 0, renderedH, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
+          const sliceImgH = (sliceH * imgW) / canvas.width;
+          if (pageIndex > 0) pdf.addPage();
+          pdf.addImage(pageCanvas.toDataURL('image/png'), 'PNG', 0, 0, imgW, sliceImgH);
+          renderedH += sliceH;
+          pageIndex++;
+        }
       }
       const blob = pdf.output('blob');
       const customer = (currentInvoiceRecord && currentInvoiceRecord.customer) || '明細';
