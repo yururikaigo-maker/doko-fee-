@@ -10,6 +10,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="サービス料金計算">
   <link rel="apple-touch-icon" href="icon-192.png">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <style>
     :root {
       --primary: #00897b;
@@ -2939,19 +2940,38 @@ function buildInvoiceText(r) {
 
 /**
  * ホーム画面に追加したアプリ（スタンドアロン）では window.print() が反応しないため、
- * その場合は共有シート（そこから印刷も選べる）にフォールバックする
+ * その場合は明細を画像にして共有シート（そこから印刷も選べる）にフォールバックする
  */
-function shareOrPrintInvoice() {
+async function shareOrPrintInvoice() {
   const isStandalone = window.navigator.standalone === true ||
     (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
-  if (isStandalone) {
-    if (navigator.share) {
-      navigator.share({ title: '料金明細書', text: buildInvoiceText(currentInvoiceRecord) }).catch(() => {});
-    } else {
-      showToast('この画面からは印刷できません。Safariで開いて印刷してください');
-    }
-  } else {
+  if (!isStandalone) {
     window.print();
+    return;
+  }
+
+  if (navigator.share && window.html2canvas) {
+    try {
+      const target = document.getElementById('invoiceBody');
+      const canvas = await html2canvas(target, { backgroundColor: '#ffffff', scale: 2 });
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+      if (blob) {
+        const customer = (currentInvoiceRecord && currentInvoiceRecord.customer) || '明細';
+        const file = new File([blob], `料金明細書_${customer}.png`, { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ title: '料金明細書', files: [file] });
+          return;
+        }
+      }
+    } catch (e) {
+      // 画像化に失敗した場合は下の文字共有にフォールバックする
+    }
+  }
+
+  if (navigator.share) {
+    navigator.share({ title: '料金明細書', text: buildInvoiceText(currentInvoiceRecord) }).catch(() => {});
+  } else {
+    showToast('この画面からは印刷できません。Safariで開いて印刷してください');
   }
 }
 
