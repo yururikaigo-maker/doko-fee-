@@ -3040,7 +3040,7 @@ async function shareOrPrintInvoice() {
         const imgW = pageW * scale;
         const imgH = naturalImgH * scale;
         const x = (pageW - imgW) / 2;
-        pdf.addImage(canvas.toDataURL('image/png'), 'PNG', x, 0, imgW, imgH);
+        pdf.addImage(canvas.toDataURL('image/jpeg', 0.85), 'JPEG', x, 0, imgW, imgH);
       } else {
         const imgW = pageW;
         const pageHeightPx = Math.floor((pageH * canvas.width) / imgW);
@@ -3057,7 +3057,7 @@ async function shareOrPrintInvoice() {
           ctx.drawImage(canvas, 0, renderedH, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
           const sliceImgH = (sliceH * imgW) / canvas.width;
           if (pageIndex > 0) pdf.addPage();
-          pdf.addImage(pageCanvas.toDataURL('image/png'), 'PNG', 0, 0, imgW, sliceImgH);
+          pdf.addImage(pageCanvas.toDataURL('image/jpeg', 0.85), 'JPEG', 0, 0, imgW, sliceImgH);
           renderedH += sliceH;
           pageIndex++;
         }
