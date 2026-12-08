@@ -11,6 +11,7 @@
   <meta name="apple-mobile-web-app-title" content="サービス料金計算">
   <link rel="apple-touch-icon" href="icon-192.png">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <style>
     :root {
       --primary: #00897b;
@@ -2995,6 +2996,45 @@ async function shareOrPrintInvoice() {
   if (!isStandalone) {
     window.print();
     return;
+  }
+
+  if (navigator.share && window.html2canvas && window.jspdf) {
+    try {
+      const target = document.getElementById('invoiceBody');
+      const canvas = await html2canvas(target, { backgroundColor: '#ffffff', scale: 2 });
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
+      const pageW = pdf.internal.pageSize.getWidth();
+      const pageH = pdf.internal.pageSize.getHeight();
+      const imgW = pageW;
+      const pageHeightPx = Math.floor((pageH * canvas.width) / imgW);
+      let renderedH = 0;
+      let pageIndex = 0;
+      while (renderedH < canvas.height) {
+        const sliceH = Math.min(pageHeightPx, canvas.height - renderedH);
+        const pageCanvas = document.createElement('canvas');
+        pageCanvas.width = canvas.width;
+        pageCanvas.height = sliceH;
+        const ctx = pageCanvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
+        ctx.drawImage(canvas, 0, renderedH, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
+        const sliceImgH = (sliceH * imgW) / canvas.width;
+        if (pageIndex > 0) pdf.addPage();
+        pdf.addImage(pageCanvas.toDataURL('image/png'), 'PNG', 0, 0, imgW, sliceImgH);
+        renderedH += sliceH;
+        pageIndex++;
+      }
+      const blob = pdf.output('blob');
+      const customer = (currentInvoiceRecord && currentInvoiceRecord.customer) || '明細';
+      const file = new File([blob], `料金明細書_${customer}.pdf`, { type: 'application/pdf' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ title: '料金明細書', files: [file] });
+        return;
+      }
+    } catch (e) {
+      // PDF化に失敗した場合は下の画像・文字共有にフォールバックする
+    }
   }
 
   if (navigator.share && window.html2canvas) {
