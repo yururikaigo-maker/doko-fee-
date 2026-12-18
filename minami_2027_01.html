@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1月 南様 訪問予定表</title>
+<meta name="claude:search" content="2027年1月の訪問予定をカレンダーの形で表した、印刷用の予定表です。日曜から土曜までのマスに訪問の時間が書かれています。月間カレンダー、スケジュール表。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#16181c);--ink:light-dark(#1b1b1b,#f1f1f1);--line:light-dark(#9a9a9a,#555);--sun:light-dark(#c62828,#ff8a80);--sat:light-dark(#1e5fbf,#8ab4ff);--dim:light-dark(#b8b8b8,#5c5c5c);--mark:light-dark(#e9f3ec,#1f3327);--markink:light-dark(#145c2e,#9fe0b4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;overflow-x:clip}
+main{max-width:1000px;margin:0 auto;padding:24px 16px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:16px}
+h1{font-size:clamp(28px,5vw,44px);line-height:1.05;margin:0;font-weight:700}
+.year{font-size:22px}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th,td{border:1.5px solid var(--line)}
+th{padding:6px 0;font-size:16px}
+td{height:clamp(84px,13vw,120px);vertical-align:top;padding:4px 5px}
+.d{font-size:17px;font-weight:700}
+th:first-child,td:first-child .d{color:var(--sun)}
+th:last-child,td:last-child .d{color:var(--sat)}
+td.out .d{color:var(--dim)}
+.t{display:block;margin-top:6px;padding:4px 2px;border-radius:6px;background:var(--mark);color:var(--markink);font-weight:700;font-size:clamp(12px,2.2vw,17px);text-align:center;line-height:1.25;overflow-wrap:anywhere}
+footer{margin-top:14px;text-align:right;font-size:18px;font-weight:700}
+@media print{body{background:#fff;color:#000}main{padding:0}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>1月　南様　訪問予定表</h1><span class="year">2027年</span></header>
+<table>
+<thead><tr><th>日</th><th>月</th><th>火</th><th>水</th><th>木</th><th>金</th><th>土</th></tr></thead>
+<tbody id="cal"></tbody>
+</table>
+<footer>生活サポートゆるり　☎080-6993-1212</footer>
+</main>
+<script>
+{
+const visits={2:"9:00~11:00",6:"15:00~17:00",9:"9:00~11:00",12:"9:00~11:00",14:"9:00~11:00",16:"9:00~11:00",18:"9:00~11:00",20:"15:00~17:00",23:"9:00~11:00",25:"9:00~11:00",27:"9:00~11:00",30:"9:00~11:00"};
+const start=new Date(2027,0,1);
+const first=new Date(2027,0,1-start.getDay());
+let rows="";
+for(let w=0;w<6;w++){
+  rows+="<tr>";
+  for(let i=0;i<7;i++){
+    const d=new Date(first);d.setDate(first.getDate()+w*7+i);
+    const inMonth=d.getMonth()===0;
+    const t=inMonth&&visits[d.getDate()];
+    rows+=`<td class="${inMonth?"":"out"}"><span class="d">${d.getDate()}</span>${t?`<span class="t">${t}</span>`:""}</td>`;
+  }
+  rows+="</tr>";
+}
+document.getElementById("cal").innerHTML=rows;
+}
+</script>
+</body>
+</html>
