@@ -563,7 +563,7 @@
 <header class="app-header" style="position:relative;">
   <h1>&#128657; サービス料金計算</h1>
   <p>福祉タクシー ／ 付添い ／ 待機</p>
-  <span class="app-version">v2026.12.08-7</span>
+  <span class="app-version">v2026.12.24-1</span>
 </header>
 
 <nav class="tab-nav">
@@ -1055,6 +1055,14 @@
     </div>
 
     <div class="card">
+      <div class="card-title">&#128202; 過去の内訳を表に送る</div>
+      <p style="font-size:13px;color:var(--text-sub);margin-bottom:12px;">
+        このスマホに残っている記録を使って、運転日報の「要確認」の行に、福祉タクシー・付添い・待機の金額を入れます。使っている全員のスマホで1回ずつ押してください。
+      </p>
+      <button class="btn btn-primary" onclick="sendPastBreakdowns()">&#128228; 過去の内訳を送る</button>
+    </div>
+
+    <div class="card">
       <div class="card-title">&#128190; データエクスポート</div>
       <p style="font-size:13px;color:var(--text-sub);margin-bottom:12px;">
         今日の記録をJSONファイルとしてダウンロードします。日報アプリで読み込んで集計できます。
@@ -1231,6 +1239,7 @@
         <span class="yen">¥</span>
         <input type="number" id="ed-fee" min="0" step="10">
       </div>
+      <div id="ed-fee-hint" style="display:none;font-size:12px;color:var(--text-sub);margin-top:5px;">区間が2つ以上あるので、金額は一覧の各区間の ✏️ から直してください</div>
     </div>
 
     <div style="margin-bottom:16px;">
@@ -1312,6 +1321,7 @@ function init() {
   renderList();
   renderOdoTab();
   restoreActiveSession();
+  if (loadOutbox().length) flushOutbox();
 }
 // スクリプト全体が評価され、すべての変数・関数が初期化された後に init を実行する。
 // （読み込み時の復元処理が、後方で let 宣言された変数を参照して TDZ エラーになるのを防ぐ）
@@ -1361,10 +1371,152 @@ function sheetVehicleInfo(date, segments) {
   };
 }
 
+// 保存日時（世界標準時）から、日本などこの端末の日付（YYYY-MM-DD）を作る
+function localDateOf(iso) {
+  const d = new Date(iso);
+  if (!iso || isNaN(d)) return '';
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+// 1回の仕事の金額をサービス別に分ける（高速代・介助料・ワゴン料は福祉タクシーに含む）。
+// 合計料金と合わない記録は、推測せず null（表では「要確認」になる）
+function feeBreakdown(r) {
+  const segs = r.segments || [];
+  if (!segs.length) return null;
+  const bd = { taxi: 0, kyuen: 0, taiki: 0 };
+  for (const s of segs) {
+    if (!(s.serviceType in bd)) return null;
+    bd[s.serviceType] += (s.fee || 0) + (s.tollFee || 0);
+  }
+  return bd.taxi + bd.kyuen + bd.taiki === (r.fee || 0) ? bd : null;
+}
+
+function dominantServiceType(segs) {
+  const n = type => segs.filter(s => s.serviceType === type).length;
+  const max = Math.max(n('taxi'), n('kyuen'), n('taiki'));
+  return n('taxi') === max ? 'taxi' : n('kyuen') === max ? 'kyuen' : 'taiki';
+}
+
+// 記録 → 運転日報に送る1行分のデータ
+function sheetPayload(r) {
+  const date = localDateOf(r.savedAt);
+  const seg0 = (r.segments || [])[0] || {};
+  const pax  = r.isMultiStop ? r : seg0;
+  return {
+    type:        'service',
+    date,
+    savedAt:     r.savedAt,
+    staff:       r.staff       || '',
+    customer:    r.customer    || '',
+    serviceType: r.serviceType || '',
+    departure:   r.departure   || '',
+    destination: r.destination || '',
+    paxMale:     pax.paxMale   || 0,
+    paxFemale:   pax.paxFemale || 0,
+    disabilityDiscount: r.disabilityDiscount ? 'あり' : 'なし',
+    duration:    r.duration    || 0,
+    fee:         r.fee         || 0,
+    breakdown:   feeBreakdown(r),
+    memo:        r.memo        || '',
+    ...sheetVehicleInfo(date, r.segments),
+  };
+}
+
+// 直す前後を比べて、変わった項目だけを表に送る（表で手直しした他の項目を消さないため）
+function sendRecordChange(before, r) {
+  const after = sheetPayload(r);
+  const fields = {};
+  Object.keys(after).forEach(k => {
+    if (['type', 'date', 'savedAt'].includes(k)) return;
+    if (JSON.stringify(after[k]) !== JSON.stringify(before[k])) fields[k] = after[k];
+  });
+  if ('fee' in fields || 'breakdown' in fields) {
+    fields.fee = after.fee;
+    fields.breakdown = after.breakdown;
+  }
+  if (Object.keys(fields).length === 0) return;
+  sendToSheet({ type: 'update', savedAt: r.savedAt, fields });
+}
+
+// ── 送信待ちの箱 ──
+// 届いたと確認できるまでスマホに残し、電波が戻った時や次に開いた時に送り直す。
+// （受け取り側は同じ保存日時の行を二重に書かないので、送り直しても増えない）
+let outboxBusy = false;
+function loadOutbox() {
+  try { const o = JSON.parse(localStorage.getItem('doko_outbox')); return Array.isArray(o) ? o : []; }
+  catch (e) { return []; }
+}
+function saveOutbox(list) { localStorage.setItem('doko_outbox', JSON.stringify(list)); }
+
 function sendToSheet(data) {
-  const url = SHEET_WEBHOOK_URL + '?data=' + encodeURIComponent(JSON.stringify(data));
-  const img = new Image();
-  img.src = url;
+  const list = loadOutbox();
+  list.push({ key: Date.now() + '_' + Math.random().toString(36).slice(2), data });
+  saveOutbox(list);
+  flushOutbox();
+}
+
+async function callSheet(data) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 60000);
+  try {
+    const q = data ? '?data=' + encodeURIComponent(JSON.stringify(data)) : '?ping=1';
+    const res = await fetch(SHEET_WEBHOOK_URL + q, { signal: ctl.signal, cache: 'no-store' });
+    return (await res.text()).trim();
+  } finally { clearTimeout(timer); }
+}
+
+async function flushOutbox() {
+  if (outboxBusy) return;
+  outboxBusy = true;
+  let filled = null, notFound = 0, held = 0, failed = false;
+  const skip = new Set();
+  let ready = null; // 受け取り側が新しい版かどうか
+  try {
+    for (;;) {
+      const item = loadOutbox().find(x => !skip.has(x.key));
+      if (!item) break;
+      const isNew = ['service', 'odo'].includes(item.data.type);
+      let reply;
+      try {
+        if (!isNew) {
+          // 古い受け取り側に「直し」を送ると新しい行と間違えられるため、版を確かめてから送る
+          if (ready === null) ready = (await callSheet(null)) === 'OK v2';
+          if (!ready) { skip.add(item.key); held++; continue; }
+        }
+        reply = await callSheet(item.data);
+      } catch (e) {
+        // 返事を読めない環境に備え、新しい記録だけは以前と同じ方法でも送っておく
+        if (isNew) new Image().src = SHEET_WEBHOOK_URL + '?data=' + encodeURIComponent(JSON.stringify(item.data));
+        failed = true; break;
+      }
+      if (!/^(OK|NOTFOUND)/.test(reply)) { failed = true; break; }
+      if (reply === 'NOTFOUND') notFound++;
+      if (item.data.type === 'backfill') filled = (filled || 0) + (parseInt(reply.replace('OK', '')) || 0);
+      saveOutbox(loadOutbox().filter(x => x.key !== item.key));
+    }
+  } finally { outboxBusy = false; }
+  if (failed)              showToast('📶 表にまだ届いていません。あとで自動で送り直します');
+  else if (held)           showToast('⚠️ 表の受け取り側が古いため、直しを送れません');
+  else if (notFound)       showToast('⚠️ 表に元の行が見つかりません。表を手で直してください');
+  else if (filled !== null) showToast(`✅ 過去の内訳を${filled}件、表に入れました`);
+}
+window.addEventListener('online', flushOutbox);
+
+// このスマホに残っている記録から、表の「要確認」の行に内訳を送る
+function sendPastBreakdowns() {
+  const rows = records.map(r => {
+    const bd = feeBreakdown(r);
+    return bd && r.savedAt && r.fee > 0 ? [r.savedAt, r.fee, bd.taxi, bd.kyuen, bd.taiki] : null;
+  }).filter(Boolean);
+  if (!rows.length) { showToast('送れる記録がありません'); return; }
+  if (!confirm(`このスマホの${rows.length}件の内訳を送ります。\n表で「要確認」になっていて、保存日時と金額が同じ行だけに入ります。よろしいですか？`)) return;
+  const list = loadOutbox();
+  for (let i = 0; i < rows.length; i += 30) {
+    list.push({ key: Date.now() + '_b' + i, data: { type: 'backfill', items: rows.slice(i, i + 30) } });
+  }
+  saveOutbox(list);
+  showToast('📤 送っています。そのままお待ちください');
+  flushOutbox();
 }
 
 function persistActiveSession() {
@@ -1862,7 +2014,7 @@ function applyTimeBasedFees() {
       if (s.serviceType !== type) return;
       cumMin += (s.duration || 0);
       const cumFee = calc(cumMin).fee;
-      s.fee = cumFee - prevFee;
+      if (!s.feeEdited) s.fee = cumFee - prevFee; // 手で直した金額はそのまま残す
       prevFee = cumFee;
     });
   });
@@ -2297,14 +2449,16 @@ function updateConfirmBreakdown() {
         breakdown: [...result.breakdown, `♿ 障害者割引 運賃のみ−10%　−¥${discountAmt.toLocaleString()}`]
       };
     }
-  } else if (pa.serviceType === 'kyuen') {
-    // 既存の付添い区間の累計＋今回で計算
-    const prevMins = session ? session.segments.filter(s => s.serviceType === 'kyuen').reduce((a, s) => a + s.duration, 0) : 0;
-    result = calcKyuenFee(prevMins + pa.duration);
   } else {
-    // 既存の待機区間の累計＋今回で計算
-    const prevMins = session ? session.segments.filter(s => s.serviceType === 'taiki').reduce((a, s) => a + s.duration, 0) : 0;
-    result = calcTaikiFee(prevMins + pa.duration);
+    // 合計時間で計算し、前の区間で計算ずみの分を引いて「この区間の金額」を出す
+    const calc     = pa.serviceType === 'kyuen' ? calcKyuenFee : calcTaikiFee;
+    const prevMins = session ? session.segments.filter(s => s.serviceType === pa.serviceType).reduce((a, s) => a + s.duration, 0) : 0;
+    const prevFee  = calc(prevMins).fee;
+    result = calc(prevMins + pa.duration);
+    if (prevMins > 0) {
+      result = { fee: result.fee - prevFee,
+        breakdown: [...result.breakdown, `前の区間で計算ずみ −¥${prevFee.toLocaleString()}`] };
+    }
   }
 
   const bdHtml = result.breakdown.map(l =>
@@ -2477,11 +2631,7 @@ function completeSession() {
   const totalFee      = session.segments.reduce((a, s) => a + s.fee + (s.tollFee || 0), 0);
   const firstSeg = session.segments[0];
   const lastSeg  = session.segments[session.segments.length - 1];
-  const taxiSegs  = session.segments.filter(s => s.serviceType === 'taxi').length;
-  const kyuenSegs = session.segments.filter(s => s.serviceType === 'kyuen').length;
-  const taikiSegs = session.segments.filter(s => s.serviceType === 'taiki').length;
-  const maxCount  = Math.max(taxiSegs, kyuenSegs, taikiSegs);
-  const dominantType = taxiSegs === maxCount ? 'taxi' : kyuenSegs === maxCount ? 'kyuen' : 'taiki';
+  const dominantType = dominantServiceType(session.segments);
 
   const record = {
     id:          Date.now().toString(),
@@ -2505,24 +2655,7 @@ function completeSession() {
   persistRecords();
 
   // スプレッドシートに送信
-  const vi = sheetVehicleInfo(record.savedAt.slice(0, 10), record.segments);
-  sendToSheet({
-    type:       'service',
-    date:       record.savedAt.slice(0, 10),
-    savedAt:    record.savedAt,
-    staff:      record.staff       || '',
-    customer:   record.customer    || '',
-    serviceType: record.serviceType || '',
-    departure:  record.departure   || '',
-    destination: record.destination || '',
-    paxMale:    record.paxMale     || 0,
-    paxFemale:  record.paxFemale   || 0,
-    disabilityDiscount: record.disabilityDiscount ? 'あり' : 'なし',
-    duration:   record.duration    || 0,
-    fee:        record.fee         || 0,
-    memo:       record.memo        || '',
-    ...vi,
-  });
+  sendToSheet(sheetPayload(record));
 
   showToast('✅ 保存しました（' + session.segments.length + '区間）');
   endSession();
@@ -2806,24 +2939,7 @@ function mDoSave() {
   persistRecords();
 
   // スプレッドシート（運転日報）にも送信（リアルタイム記録と同じ形式）
-  const viM = sheetVehicleInfo(record.savedAt.slice(0, 10), record.segments);
-  sendToSheet({
-    type:       'service',
-    date:       record.savedAt.slice(0, 10),
-    savedAt:    record.savedAt,
-    staff:      record.staff       || '',
-    customer:   record.customer    || '',
-    serviceType: record.serviceType || '',
-    departure:  record.departure   || '',
-    destination: record.destination || '',
-    paxMale:    seg.paxMale        || 0,
-    paxFemale:  seg.paxFemale      || 0,
-    disabilityDiscount: 'なし',
-    duration:   record.duration    || 0,
-    fee:        record.fee         || 0,
-    memo:       record.memo        || '',
-    ...viM,
-  });
+  sendToSheet(sheetPayload(record));
   showToast('✅ 保存しました（日報シートにも送信）');
 
   // Reset
@@ -2863,7 +2979,7 @@ function renderList() {
   }
   const groups = {};
   filtered.forEach(r => {
-    const d = (r.savedAt || '').slice(0, 10) || '不明';
+    const d = localDateOf(r.savedAt) || '不明';
     (groups[d] = groups[d] || []).push(r);
   });
   let html = '';
@@ -2968,8 +3084,18 @@ function toggleSegs(el) {
 
 function deleteRecord(id) {
   if (!confirm('この記録を削除しますか？')) return;
-  records = records.filter(r => r.id !== id);
-  persistRecords(); renderList(); showToast('削除しました');
+  removeRecord(id);
+  showToast('削除しました');
+}
+
+// スマホから消し、希望があれば表からも消す（表の行は「削除した記録」シートに控えが残る）
+function removeRecord(id) {
+  const r = records.find(rec => rec.id === id);
+  records = records.filter(rec => rec.id !== id);
+  persistRecords(); renderList();
+  if (r && r.savedAt && confirm('運転日報の表からも消しますか？\n\nOK：表の売上からも消す\nキャンセル：スマホだけ消す')) {
+    sendToSheet({ type: 'delete', savedAt: r.savedAt });
+  }
 }
 
 // ── 編集モーダル ──
@@ -2983,6 +3109,10 @@ function openEditModal(id) {
   document.getElementById('ed-customer').value    = r.customer   || '';
   document.getElementById('ed-staff').value       = r.staff      || '';
   document.getElementById('ed-fee').value         = r.fee        || 0;
+  // 区間が2つ以上ある記録は、どのサービスの金額かわかるように区間ごとに直してもらう
+  const multi = (r.segments || []).length > 1;
+  document.getElementById('ed-fee').readOnly = multi;
+  document.getElementById('ed-fee-hint').style.display = multi ? 'block' : 'none';
   document.getElementById('ed-memo').value        = r.memo       || '';
 
   const isTaxi = r.serviceType === 'taxi';
@@ -3002,10 +3132,12 @@ function openEditModal(id) {
 function saveEdit() {
   const r = records.find(rec => rec.id === editingId);
   if (!r) return;
+  const before = sheetPayload(r);
+  const oldFee = r.fee || 0;
 
   r.customer    = document.getElementById('ed-customer').value.trim();
   r.staff       = document.getElementById('ed-staff').value.trim();
-  r.fee         = parseInt(document.getElementById('ed-fee').value) || 0;
+  if ((r.segments || []).length <= 1) r.fee = parseInt(document.getElementById('ed-fee').value) || 0;
   r.memo        = document.getElementById('ed-memo').value.trim();
 
   const isTaxi = r.serviceType === 'taxi';
@@ -3016,17 +3148,24 @@ function saveEdit() {
     if (r.segments && r.segments.length === 1) {
       r.segments[0].departure   = r.departure;
       r.segments[0].destination = r.destination;
-      r.segments[0].fee         = r.fee;
     }
   } else {
     r.place = document.getElementById('ed-place').value.trim();
     if (r.segments && r.segments.length === 1) {
       r.segments[0].place = r.place;
-      r.segments[0].fee   = r.fee;
     }
   }
 
+  if (r.segments && r.segments.length === 1 && r.fee !== oldFee) {
+    // 合計から高速代を除いた分が区間の料金
+    const s = r.segments[0];
+    s.tollFee   = Math.min(s.tollFee || 0, r.fee);
+    s.fee       = r.fee - s.tollFee;
+    s.feeEdited = true;
+  }
+
   persistRecords();
+  sendRecordChange(before, r);
   document.getElementById('editOverlay').classList.remove('show');
   renderList();
   showToast('✅ 編集を保存しました');
@@ -3042,9 +3181,28 @@ let seServiceType = 'taxi';
 let seVtype       = 'large';
 let seSegDuration = 0;
 let seHasExtras   = false;
+let seFeeTyped    = false; // 金額を手で直したか（直した金額は自動計算で上書きしない）
+
+function seSetFeeTyped(typed) {
+  seFeeTyped = typed;
+  document.getElementById('se-fee-hint').style.display = typed ? 'block' : 'none';
+}
+function seBackToAuto() { seSetFeeTyped(false); seRecalcFee(); }
+
+// 区間を直したあと、記録全体の合計・時間・種別をそろえる
+function syncRecordFromSegments(r) {
+  r.fee         = r.segments.reduce((a, s) => a + s.fee + (s.tollFee || 0), 0);
+  r.duration    = r.segments.reduce((a, s) => a + s.duration, 0);
+  r.serviceType = dominantServiceType(r.segments);
+  if (r.segments.length === 1) {
+    const s = r.segments[0];
+    r.departure = s.departure || ''; r.destination = s.destination || ''; r.place = s.place || '';
+  }
+}
 
 // ── 共通モーダル表示ヘルパー ──
-function seShowModal(title, hint, bh, bm, ah, am, stype, vtype, dep, dest, place, fee, tollFee) {
+function seShowModal(title, hint, bh, bm, ah, am, stype, vtype, dep, dest, place, fee, tollFee, feeEdited) {
+  seSetFeeTyped(!!feeEdited);
   document.getElementById('se-modal-title').textContent = title;
   const hintEl = document.getElementById('se-insert-hint');
   if (hint) { hintEl.textContent = hint; hintEl.style.display = 'block'; }
@@ -3081,7 +3239,7 @@ function openSegEditModal(recordId, segIdx) {
   seShowModal('✏️ 区間を編集', null,
     bt.getHours(), bt.getMinutes(), at.getHours(), at.getMinutes(),
     seServiceType, seVtype,
-    s.departure||'', s.destination||'', s.place||'', s.fee||0, s.tollFee||0);
+    s.departure||'', s.destination||'', s.place||'', s.fee||0, s.tollFee||0, s.feeEdited);
 }
 
 // ── 履歴：区間挿入 ──
@@ -3119,7 +3277,7 @@ function openRpSegEdit(segIdx) {
   seShowModal('✏️ 区間を編集（記録中）', null,
     bt.getHours(), bt.getMinutes(), at.getHours(), at.getMinutes(),
     seServiceType, seVtype,
-    s.departure||'', s.destination||'', s.place||'', s.fee||0, s.tollFee||0);
+    s.departure||'', s.destination||'', s.place||'', s.fee||0, s.tollFee||0, s.feeEdited);
 }
 
 // ── 記録中：区間挿入 ──
@@ -3145,6 +3303,7 @@ function seRecalcFee() {
   const ah = parseInt(document.getElementById('se-ah').value) || 0;
   const am = parseInt(document.getElementById('se-am').value) || 0;
   seSegDuration = Math.max(1, (ah * 60 + am) - (bh * 60 + bm));
+  if (seFeeTyped) return; // 手直し優先
   let fee = 0;
   if (seServiceType === 'taxi') {
     fee = calcTaxiFee(seSegDuration, seVtype, seHasExtras).fee;
@@ -3210,33 +3369,35 @@ function saveSegEdit() {
     s.duration    = duration;
     s.fee         = fee;
     s.tollFee     = toll;
-    s.feeEdited   = true;
+    s.feeEdited   = seFeeTyped;
     s.departure   = dep; s.destination = dest; s.place = plc;
   }
 
   if (segEditMode === 'edit_record') {
     const r = records.find(rec => rec.id === segEditingRecordId);
     if (!r || !r.segments[segEditingIdx]) return;
+    const before = sheetPayload(r);
     const s = r.segments[segEditingIdx];
     const { bt, at, duration } = makeTimestamps(new Date(s.boardTime));
     applyToSeg(s, bt, at, duration);
-    r.fee = r.segments.reduce((a,sg)=>a+sg.fee+(sg.tollFee||0),0);
-    r.duration = r.segments.reduce((a,sg)=>a+sg.duration,0);
+    syncRecordFromSegments(r);
     persistRecords();
+    sendRecordChange(before, r);
     document.getElementById('segEditOverlay').classList.remove('show');
     renderList(); showToast('✅ 区間を更新しました');
 
   } else if (segEditMode === 'insert_record') {
     const r = records.find(rec => rec.id === segEditingRecordId);
     if (!r) return;
+    const before = sheetPayload(r);
     const { bt, at, duration } = makeTimestamps(segEditDateRef || new Date(r.savedAt||Date.now()));
     const newSeg = { serviceType:seServiceType, vtype:seServiceType==='taxi'?seVtype:null,
-      boardTime:bt.toISOString(), alightTime:at.toISOString(), duration, fee, tollFee:toll, feeEdited:true,
+      boardTime:bt.toISOString(), alightTime:at.toISOString(), duration, fee, tollFee:toll, feeEdited:seFeeTyped,
       departure:dep, destination:dest, place:plc, paxMale:0, paxFemale:0 };
     r.segments.splice(segInsertAfterIdx + 1, 0, newSeg);
-    r.fee = r.segments.reduce((a,sg)=>a+sg.fee+(sg.tollFee||0),0);
-    r.duration = r.segments.reduce((a,sg)=>a+sg.duration,0);
+    syncRecordFromSegments(r);
     persistRecords();
+    sendRecordChange(before, r);
     document.getElementById('segEditOverlay').classList.remove('show');
     renderList(); showToast('✅ 区間を挿入しました');
 
@@ -3253,7 +3414,7 @@ function saveSegEdit() {
     if (!session) return;
     const { bt, at, duration } = makeTimestamps(segEditDateRef || new Date());
     const newSeg = { serviceType:seServiceType, vtype:seServiceType==='taxi'?seVtype:null,
-      boardTime:bt.toISOString(), alightTime:at.toISOString(), duration, fee, tollFee:toll, feeEdited:true,
+      boardTime:bt.toISOString(), alightTime:at.toISOString(), duration, fee, tollFee:toll, feeEdited:seFeeTyped,
       departure:dep, destination:dest, place:plc, paxMale:0, paxFemale:0 };
     session.segments.splice(segInsertAfterIdx + 1, 0, newSeg);
     document.getElementById('btn-complete').disabled = false;
@@ -3268,23 +3429,22 @@ function deleteSegment(recordId, segIdx) {
   if (!r || !r.segments) return;
   if (r.segments.length <= 1) {
     if (!confirm('区間が1つしかないため、記録ごと削除されます。よろしいですか？')) return;
-    records = records.filter(rec => rec.id !== recordId);
-    persistRecords();
-    renderList();
+    removeRecord(recordId);
     showToast('🗑️ 記録を削除しました');
     return;
   }
   if (!confirm(`区間${segIdx + 1}を削除しますか？`)) return;
+  const before = sheetPayload(r);
   r.segments.splice(segIdx, 1);
-  r.fee      = r.segments.reduce((a, s) => a + s.fee + (s.tollFee || 0), 0);
-  r.duration = r.segments.reduce((a, s) => a + s.duration, 0);
+  syncRecordFromSegments(r);
   persistRecords();
+  sendRecordChange(before, r);
   renderList();
   showToast('🗑️ 区間を削除しました');
 }
 
 function clearAllRecords() {
-  if (!confirm('すべての記録を削除します。元に戻せません。')) return;
+  if (!confirm('このスマホの記録をすべて削除します。元に戻せません。\n（運転日報の表の記録は消えません）')) return;
   records = []; persistRecords(); renderList();
   // 記録中（入力中）のデータも必ずクリア。壊れて残った場合でも確実に消せるようにする。
   clearActiveSession();
@@ -3302,7 +3462,7 @@ function exportTodayRecords() {
   const mm = String(today.getMonth() + 1).padStart(2, '0');
   const dd = String(today.getDate()).padStart(2, '0');
   const tStr = `${yyyy}-${mm}-${dd}`;
-  const todayRecords = records.filter(r => r.savedAt && r.savedAt.slice(0, 10) === tStr);
+  const todayRecords = records.filter(r => r.savedAt && localDateOf(r.savedAt) === tStr);
   const todayOdo     = odoRecords.filter(r => r.date === tStr);
   if (todayRecords.length === 0 && todayOdo.length === 0) {
     showToast('今日の記録がありません');
@@ -3830,7 +3990,9 @@ if ('serviceWorker' in navigator) {
 
     <div style="margin-bottom:16px;">
       <label style="font-size:12px;font-weight:700;color:var(--text-sub);margin-bottom:5px;display:block;">料金</label>
-      <div class="cs-fee-input-wrap"><span class="yen">¥</span><input type="number" id="se-fee" min="0" step="10"></div>
+      <div class="cs-fee-input-wrap"><span class="yen">¥</span><input type="number" id="se-fee" min="0" step="10" oninput="seSetFeeTyped(true)"></div>
+      <div id="se-fee-hint" style="display:none;font-size:12px;color:var(--text-sub);margin-top:5px;">✏️ 手で直した金額です。時刻を変えても金額は変わりません。
+        <button type="button" onclick="seBackToAuto()" style="background:none;border:none;color:var(--primary);font-size:12px;font-weight:700;text-decoration:underline;cursor:pointer;padding:4px;">自動計算に戻す</button></div>
     </div>
 
     <div id="se-toll-row" style="margin-bottom:16px;">
