@@ -10,6 +10,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="サービス料金計算">
   <link rel="apple-touch-icon" href="icon-192.png">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <style>
     :root {
       --primary: #00897b;
@@ -561,7 +563,7 @@
 <header class="app-header" style="position:relative;">
   <h1>&#128657; サービス料金計算</h1>
   <p>福祉タクシー ／ 付添い ／ 待機</p>
-  <span class="app-version">v2026.12.01-2</span>
+  <span class="app-version">v2026.12.08-7</span>
 </header>
 
 <nav class="tab-nav">
@@ -1059,6 +1061,8 @@
       </p>
       <button class="btn btn-primary" onclick="exportTodayRecords()">&#128229; 今日の記録をエクスポート</button>
       <button class="btn btn-primary" onclick="exportAllRecords()" style="margin-top:8px;background:#546e7a;">&#128229; すべての記録をエクスポート</button>
+      <button class="btn btn-primary" onclick="document.getElementById('importFileInput').click()" style="margin-top:8px;background:#00695c;">&#128228; バックアップから復元する</button>
+      <input type="file" id="importFileInput" accept="application/json" style="display:none;" onchange="importRecords(event)">
     </div>
 
     <div class="card">
@@ -1250,6 +1254,7 @@
 // ══════════════════════════════════════
 let settings = { defaultVtype: 'large' };
 let records  = [];
+let currentInvoiceRecord = null;
 
 let setupServiceType = null;
 let session          = null;
@@ -3334,12 +3339,58 @@ function exportAllRecords() {
   showToast(`✅ ${records.length}件をエクスポートしました`);
 }
 
+/**
+ * エクスポートしたJSONファイルから記録を復元する（既にある記録と重複しないものだけ追加）
+ */
+function importRecords(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = JSON.parse(e.target.result);
+      const importedRecords = Array.isArray(data.records) ? data.records : [];
+      const importedOdo = Array.isArray(data.odoRecords) ? data.odoRecords : [];
+      if (importedRecords.length === 0 && importedOdo.length === 0) {
+        showToast('ファイルの中に記録が見つかりませんでした');
+        return;
+      }
+      const ok = confirm(`${importedRecords.length}件の記録を読み込みます。今ある記録と重複しないものだけ追加します。よろしいですか？`);
+      if (!ok) return;
+
+      const existingIds = new Set(records.map(r => r.id));
+      let added = 0;
+      importedRecords.forEach(r => {
+        if (!existingIds.has(r.id)) { records.push(r); existingIds.add(r.id); added++; }
+      });
+
+      const existingOdoKeys = new Set(odoRecords.map(r => r.date + '_' + (r.vehicle || 'vellfire')));
+      let addedOdo = 0;
+      importedOdo.forEach(r => {
+        const key = r.date + '_' + (r.vehicle || 'vellfire');
+        if (!existingOdoKeys.has(key)) { odoRecords.push(r); existingOdoKeys.add(key); addedOdo++; }
+      });
+
+      persistRecords();
+      persistOdo();
+      renderList();
+      renderOdoTab();
+      showToast(`✅ ${added}件の記録と${addedOdo}件の出退庫記録を復元しました`);
+    } catch (err) {
+      showToast('ファイルの読み込みに失敗しました');
+    }
+    event.target.value = '';
+  };
+  reader.readAsText(file);
+}
+
 // ══════════════════════════════════════
 //  料金明細書印刷
 // ══════════════════════════════════════
 function printInvoice(id) {
   const r = records.find(rec => rec.id === id);
   if (!r) return;
+  currentInvoiceRecord = r;
 
   const date = r.savedAt ? new Date(r.savedAt) : new Date();
   const dateStr = `${date.getFullYear()}年${date.getMonth()+1}月${date.getDate()}日`;
@@ -3459,6 +3510,157 @@ function printInvoice(id) {
 function closeInvoice() {
   document.getElementById('invoiceOverlay').style.display = 'none';
   document.getElementById('invoiceBody').innerHTML = '';
+}
+
+/**
+ * 明細を文字だけの文章にする（共有用）
+ */
+function buildInvoiceText(r) {
+  if (!r) return '';
+  const date = r.savedAt ? new Date(r.savedAt) : new Date();
+  const dateStr = `${date.getFullYear()}年${date.getMonth()+1}月${date.getDate()}日`;
+  const segs = r.segments || [];
+  const lines = [];
+  lines.push('料金明細書');
+  lines.push(`${r.customer || ''} 様`);
+  lines.push(`${dateStr} の外出記録`);
+  if (r.staff) lines.push(`担当スタッフ：${r.staff}`);
+  lines.push('');
+  segs.forEach((s, i) => {
+    const bt = new Date(s.boardTime);
+    const at = new Date(s.alightTime);
+    const bStr = pad(bt.getHours()) + ':' + pad(bt.getMinutes());
+    const aStr = pad(at.getHours()) + ':' + pad(at.getMinutes());
+    let label;
+    if (s.serviceType === 'taxi') {
+      const vt = s.vtype === 'large' ? '大型（ワゴン）' : s.vtype === 'small' ? '小型' : '';
+      label = `福祉タクシー${vt ? '　' + vt : ''}`;
+    } else if (s.serviceType === 'kyuen') {
+      label = '付添い';
+    } else {
+      label = '待機';
+    }
+    const segTotal = s.fee + (s.tollFee || 0);
+    lines.push(`${i + 1}. ${label}　${bStr}〜${aStr}　¥${segTotal.toLocaleString()}`);
+  });
+  lines.push('');
+  lines.push(`合計　¥${(r.fee || 0).toLocaleString()}`);
+  if (r.memo) { lines.push(''); lines.push(`メモ：${r.memo}`); }
+  lines.push('');
+  lines.push('ゆるりクロコ 同行支援サービス');
+  return lines.join('\n');
+}
+
+/**
+ * invoiceBody は画面の幅（スマホの狭い画面）のまま描画されているため、
+ * そのまま画像化すると「内容」列が極端に狭くなり、文字が1文字ずつ縦に折り返されて
+ * 見た目が崩れ・縦に長くなりすぎてしまう。
+ * 画面外に十分広い幅（680px）でクローンを作ってから画像化することで、
+ * パソコン表示時と同じ、きれいなレイアウトのまま画像化する。
+ */
+async function captureInvoiceCanvas() {
+  const source = document.getElementById('invoiceBody');
+  const clone = document.createElement('div');
+  clone.style.position = 'fixed';
+  clone.style.left = '-99999px';
+  clone.style.top = '0';
+  clone.style.width = '680px';
+  clone.style.background = '#ffffff';
+  clone.style.padding = '32px 40px';
+  clone.innerHTML = source.innerHTML;
+  document.body.appendChild(clone);
+  try {
+    return await html2canvas(clone, { backgroundColor: '#ffffff', scale: 2, width: 680, windowWidth: 680 });
+  } finally {
+    document.body.removeChild(clone);
+  }
+}
+
+/**
+ * ホーム画面に追加したアプリ（スタンドアロン）では window.print() が反応しないため、
+ * その場合は明細を画像にして共有シート（そこから印刷も選べる）にフォールバックする
+ */
+async function shareOrPrintInvoice() {
+  const isStandalone = window.navigator.standalone === true ||
+    (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  if (!isStandalone) {
+    window.print();
+    return;
+  }
+
+  if (navigator.share && window.html2canvas && window.jspdf) {
+    try {
+      const canvas = await captureInvoiceCanvas();
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
+      const pageW = pdf.internal.pageSize.getWidth();
+      const pageH = pdf.internal.pageSize.getHeight();
+      // 等倍で1ページに入るなら等倍、少しはみ出す程度なら縮小して1枚に収める。
+      // それでも収まらないほど長い場合だけ、通常サイズのまま複数ページに分ける。
+      const naturalImgH = (canvas.height * pageW) / canvas.width;
+      const minScale = 0.5;
+      const fitScale = pageH / naturalImgH;
+      if (fitScale >= minScale) {
+        const scale = Math.min(1, fitScale);
+        const imgW = pageW * scale;
+        const imgH = naturalImgH * scale;
+        const x = (pageW - imgW) / 2;
+        pdf.addImage(canvas.toDataURL('image/jpeg', 0.85), 'JPEG', x, 0, imgW, imgH);
+      } else {
+        const imgW = pageW;
+        const pageHeightPx = Math.floor((pageH * canvas.width) / imgW);
+        let renderedH = 0;
+        let pageIndex = 0;
+        while (renderedH < canvas.height) {
+          const sliceH = Math.min(pageHeightPx, canvas.height - renderedH);
+          const pageCanvas = document.createElement('canvas');
+          pageCanvas.width = canvas.width;
+          pageCanvas.height = sliceH;
+          const ctx = pageCanvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, pageCanvas.width, pageCanvas.height);
+          ctx.drawImage(canvas, 0, renderedH, canvas.width, sliceH, 0, 0, canvas.width, sliceH);
+          const sliceImgH = (sliceH * imgW) / canvas.width;
+          if (pageIndex > 0) pdf.addPage();
+          pdf.addImage(pageCanvas.toDataURL('image/jpeg', 0.85), 'JPEG', 0, 0, imgW, sliceImgH);
+          renderedH += sliceH;
+          pageIndex++;
+        }
+      }
+      const blob = pdf.output('blob');
+      const customer = (currentInvoiceRecord && currentInvoiceRecord.customer) || '明細';
+      const file = new File([blob], `料金明細書_${customer}.pdf`, { type: 'application/pdf' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ title: '料金明細書', files: [file] });
+        return;
+      }
+    } catch (e) {
+      // PDF化に失敗した場合は下の画像・文字共有にフォールバックする
+    }
+  }
+
+  if (navigator.share && window.html2canvas) {
+    try {
+      const canvas = await captureInvoiceCanvas();
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+      if (blob) {
+        const customer = (currentInvoiceRecord && currentInvoiceRecord.customer) || '明細';
+        const file = new File([blob], `料金明細書_${customer}.png`, { type: 'image/png' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({ title: '料金明細書', files: [file] });
+          return;
+        }
+      }
+    } catch (e) {
+      // 画像化に失敗した場合は下の文字共有にフォールバックする
+    }
+  }
+
+  if (navigator.share) {
+    navigator.share({ title: '料金明細書', text: buildInvoiceText(currentInvoiceRecord) }).catch(() => {});
+  } else {
+    showToast('この画面からは印刷できません。Safariで開いて印刷してください');
+  }
 }
 
 // ══════════════════════════════════════
@@ -3648,7 +3850,7 @@ if ('serviceWorker' in navigator) {
 <div id="invoiceOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:500;overflow-y:auto;">
   <div id="invoiceContent" style="background:#fff;max-width:720px;margin:20px auto;border-radius:12px;padding:32px 40px;position:relative;">
     <div class="inv-no-print" style="text-align:center;margin-bottom:20px;">
-      <button onclick="window.print()" style="background:#00897b;color:white;border:none;padding:12px 32px;border-radius:8px;font-size:16px;font-weight:700;cursor:pointer;">🖨️ 印刷する</button>
+      <button onclick="shareOrPrintInvoice()" style="background:#00897b;color:white;border:none;padding:12px 32px;border-radius:8px;font-size:16px;font-weight:700;cursor:pointer;">🖨️ 印刷する</button>
       <button onclick="closeInvoice()" style="background:#f5f5f5;color:#333;border:none;padding:12px 24px;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer;margin-left:8px;">✕ 閉じる</button>
     </div>
     <div id="invoiceBody"></div>
